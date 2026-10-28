@@ -21,3 +21,30 @@ class Atendimento(Base):
         back_populates='atendimento',
         cascade='all, delete-orphan',
     )
+
+    def recalcular_total(self):
+        self.total = sum(
+            (item.preco_unitario * item.quantidade) for item in self.itens)
+
+class ItemAtendimento(Base):
+    __tablename__ = 'itens_atendimento'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    atendimento_id = Column(Integer, ForeignKey('atendimentos.id'), nullable=False)
+    tipo = Column(String, nullable=False)                       # SERVICO | PRODUTO
+    servico_id = Column(Integer, ForeignKey('servicos.id'), nullable=True)
+    produto_id = Column(Integer, ForeignKey('produtos.id'), nullable=True)
+    quantidade = Column(Integer, default=1, nullable=False)
+    preco_unitario = Column(Numeric(10, 2), nullable=False)
+
+    __table__args__ = (
+        CheckConstraint(
+            "(tipo = 'SERVICO' AND servico_id IS NOT NULL AND produto_id IS NULL) OR "
+            "(tipo = 'PRODUTO AND produto_id IS NOT NULL AND servico_id IS NULL)",
+            name = 'ck_item_tipo_consistente',
+        ),
+    )
+
+    atendimento = relationship('Atendimento', back_populates='itens')
+    servico = relationship('Servico')
+    produto = relationship('Produto')
