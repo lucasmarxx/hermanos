@@ -75,3 +75,9 @@ async def login_form(dados: OAuth2PasswordRequestForm = Depends(), session: Sess
         'token_type': 'Bearer',
     }
 
+@roteador_autenticacao.get('/refresh')
+async def refresh(usuario: Usuario = Depends(verificar_token)):
+    return {
+        'access_token': criar_token(usuario.id, timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)),
+        'token_type': 'Bearer',
+    }
