@@ -13,3 +13,12 @@ from config import (
     ACCESS_TOKEN_EXPIRE_MINUTES, 
     REFRESH_TOKEN_EXPIRE_DAYS
 )
+
+
+roteador_autenticacao = APIRouter(prefix='/autenticacao', tags=['autenticacao'])
+
+def criar_token(id_usuario: int, duracao: timedelta):
+    agora = datetime.now(timezone.utc)
+    payload = {'sub': str(id_usuario), 'exp': int((agora + duracao).timestamp())}
+
+    return jwt.encode(payload, SECRET_KEY, ALGORITHM)
