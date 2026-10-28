@@ -41,5 +41,19 @@ async def criar_conta(usuario_schema: UsuarioSchema, session: Session = Depends(
 
     senha_hash = bcrypt_context.hash(usuario_schema.senha)
     novo = Usuario(
-        
+        nome=usuario_schema.nome,
+        email=usuario_schema.email,
+        senha=senha_hash,
+        ativo=True,
+        role='barbeiro', #SEMPRE barbeiro.        ##### PROMOÇÃO SÓ PODE SER VIA ADMIN #####
     )
+    session.add(novo)
+    session.commit()
+
+    return {'mensagem': f'Usuário cadastrado: {novo.email}.'}
+
+@roteador_autenticacao.post('/login')
+async def login(login_schema: LoginSchema, session: Session = Depends(pegar_session)):
+    usuario = autenticar_usuario(login_schema.email, login_schema.senha, session)
+    if not usuario:
+        raise HTTPException(status_code=400, detail='Credenciais inválidas.')
