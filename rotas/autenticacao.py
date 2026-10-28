@@ -57,3 +57,10 @@ async def login(login_schema: LoginSchema, session: Session = Depends(pegar_sess
     usuario = autenticar_usuario(login_schema.email, login_schema.senha, session)
     if not usuario:
         raise HTTPException(status_code=400, detail='Credenciais inválidas.')
+
+    return {
+        'access_token': criar_token(usuario.id, timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)),
+        'refresh_token': criar_token(usuario.id, timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS)),
+        'token_type': 'Bearer',
+    }
+
