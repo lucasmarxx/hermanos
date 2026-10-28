@@ -13,7 +13,7 @@ bcrypt_context = PasswordHash.recommended()
 oauth2_schema = OAuth2PasswordBearer(tokenUrl='/autenticacao/login-form')
 
 def pegar_session():
-    session = SessionLocal
+    session = SessionLocal()
     try: 
         yield session
     finally:
