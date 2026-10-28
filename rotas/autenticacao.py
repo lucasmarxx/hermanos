@@ -32,3 +32,14 @@ def autenticar_usuario(email: str, senha: str, session: Session):
         return False
 
     return usuario
+
+@roteador_autenticacao.post('/criar_conta')
+async def criar_conta(usuario_schema: UsuarioSchema, session: Session = Depends(pegar_session)):
+    existente = session.query(Usuario).filter(Usuario.email == usuario_schema.email).first()
+    if existente:
+        raise HTTPException(status_code=400, detail='Email já cadastrado.')
+
+    senha_hash = bcrypt_context.hash(usuario_schema.senha)
+    novo = Usuario(
+        
+    )
