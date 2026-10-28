@@ -64,3 +64,14 @@ async def login(login_schema: LoginSchema, session: Session = Depends(pegar_sess
         'token_type': 'Bearer',
     }
 
+@roteador_autenticacao.post('/login-form')
+async def login_form(dados: OAuth2PasswordRequestForm = Depends(), session: Session=Depends(pegar_session)):
+    usuario = autenticar_usuario(dados.username, dados.password, session)
+    if not usuario:
+        raise HTTPException(status_code=400, detail='Credenciais inválidas.')
+
+    return {
+        'access_token': criar_token(usuario.id, timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)),
+        'token_type': 'Bearer',
+    }
+
