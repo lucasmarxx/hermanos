@@ -46,3 +46,18 @@ async def editar_servico(
     session.commit()
     session.refresh(servico)
     return servico
+
+@roteador_servicos.delete('/{id_servico}')
+async def desativar_servico(
+    id_servico: int,
+    session: Session = Depends(pegar_session),
+    usuario: Usuario = Depends(verificar_admin),
+):
+    servico = session.query(Servico).filter(Servico.id == id_servico).first()
+    if not servico:
+        raise HTTPException(404, 'Serviço não encontrado.')
+
+    servico.ativo = False ### NUNCA DELETAR DE VERDADE ###
+    session.commit()
+
+    return {'mensagem': f'Serviço {servico.nome} desativado.'}
