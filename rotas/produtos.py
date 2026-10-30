@@ -14,3 +14,16 @@ async def listar_produtos(
     usuario: Usuario = Depends(verificar_token),
 ):
     return session.query(Produto).filter(Produto.ativo == True).all()
+
+@roteador_produtos.get('/alertas', response_model=List[ProdutoResponseSchema])
+async def produtos_em_alerta(
+    session: Session = Depends(pegar_session),
+    usuario: Usuario = Depends(verificar_token),
+):
+    return (
+        session.query(Produto).filter(
+            Produto.ativo == True,
+            Produto.estoque_atual <= Produto.estoque_minimo,
+        )
+        .all()
+    )
