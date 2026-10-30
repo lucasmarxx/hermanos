@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from rotas.autenticacao import roteador_autenticacao
+from rotas.servicos import roteador_servicos
 
 app = FastAPI(title = 'Barbearia API', version = '0.1.0')
 
@@ -13,6 +14,7 @@ app.add_middleware(
 )
 
 app.include_router(roteador_autenticacao)
+app.include_router(roteador_servicos)
 
 @app.get('/')
 async def home():
