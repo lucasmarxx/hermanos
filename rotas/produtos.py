@@ -7,3 +7,10 @@ from models import Produto, Usuario, MovimentoEstoque
 from schemas.produto import ProdutoCreateSchema, ProdutoResponseSchema, ReporEstoqueSchema
 
 roteador_produtos = APIRouter(prefix='/produtos', tags = ['produtos'])
+
+@roteador_produtos.get('/', response_model=List[ProdutoResponseSchema])
+async def listar_produtos(
+    session: Session = Depends(pegar_session),
+    usuario: Usuario = Depends(verificar_token),
+):
+    return session.query(Produto).filter(Produto.ativo == True).all()
