@@ -29,3 +29,20 @@ async def criar_servico(
 
     return novo
 
+@roteador_servicos.put('/{id_servico}', response_model=ServicoResponseSchema)
+async def editar_servico(
+    id_servico: int,
+    schema: ServicoCreateSchema,
+    session: Session = Depends(pegar_session),
+    usuario: Usuario = Depends(verificar_admin),
+):
+    servico = session.query(Servico).filter(Servico.id == id_servico).first()
+    if not servico:
+        raise HTTPException(status_code=404, detail='Serviço não encontrado.')
+
+    servico.nome = schema.nome
+    servico.preco = schema.preco
+
+    session.commit()
+    session.refresh(servico)
+    return servico
