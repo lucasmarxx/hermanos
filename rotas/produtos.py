@@ -27,3 +27,27 @@ async def produtos_em_alerta(
         )
         .all()
     )
+
+@roteador_produtos.post('/', response_model=ProdutoResponseSchema)
+async def criar_produto(
+    schema: ProdutoCreateSchema,
+    session: Session = Depends(pegar_session),
+    usuario: Usuario = Depends(verificar_admin),
+):
+    novo = Produto(**schema.model_dump(), ativo = True)
+    session.add(novo)
+    session.commit()
+    session.refresh(novo)
+
+    if novo.estoque_atual > 0:
+        mov = MovimentoEstoque(
+            produto_id = novo.id,
+            tipo = 'ENTRADA',
+            quantidade = novo.estoque_atual,
+            motivo = 'CADASTRO_INICIAL',
+            usuario_id = usuario.id,
+        )
+        session.add(mov)
+        session.commit()
+
+    return novo
