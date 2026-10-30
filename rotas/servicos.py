@@ -14,3 +14,18 @@ async def listar_servicos(
     usuario: Usuario = Depends(verificar_token),
     ): 
     return session.query(Servico).filter(Servico.ativo == True).all()
+
+
+@roteador_servicos.post('/', response_model=ServicoResponseSchema)
+async def criar_servico(
+    schema: ServicoCreateSchema,
+    session: Session = Depends(pegar_session),
+    usuario: Usuario = Depends(verificar_admin),
+):
+    novo = Servico(nome = schema.nome, preco = schema.preco, ativo=True)
+    session.add(novo)
+    session.commit()
+    session.refresh(novo)
+
+    return novo
+
