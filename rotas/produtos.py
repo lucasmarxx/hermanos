@@ -108,3 +108,20 @@ async def historico_estoque(
         } 
         for m in movs
     ]
+
+@roteador_produtos.delete('/{id_produto}')
+async def desativar_produto(
+    id_produto: int,
+    session: Session = Depends(pegar_session),
+    usuario: Usuario = Depends(verificar_admin),
+):
+    produto = session.query(Produto).filter(Produto.id == id_produto).first()
+    if not produto:
+        raise HTTPException(404, 'Produto não encontrado.')
+
+    produto.ativo = False
+    session.commit()
+
+    return {
+        'mensagem': f'Produto {produto.nome} desativado.'
+    }
