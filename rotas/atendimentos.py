@@ -36,7 +36,7 @@ async def abrir_atendimento(
     ## CRIA O ATENDIMENTO
     atendimento = Atendimento(
         barbeiro_id = barbeiro_id,
-        cliente_nome = schema.cliente_nome,
+        # cliente_nome = schema.cliente_nome,
         status = 'ABERTO',
     )
 

@@ -6,7 +6,7 @@ from datetime import datetime
 class AbrirAtendimentoSchema(BaseModel):
     # cliente_nome: Optional[str] = None   #### Nome não é necessário, serve para edição posterior
     servico_ids: List[int]
-    barbeiro_id: Optional[int] = None # só admin usa; barbeiro usa o do token
+    barbeiro_id: Optional[int] = None ### só admin usa; barbeiro usa o do token
 
 class AdicionarProdutoSchema(BaseModel):
     produto_id: int
