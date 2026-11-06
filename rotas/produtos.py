@@ -51,3 +51,34 @@ async def criar_produto(
         session.commit()
 
     return novo
+
+@roteador_produtos.post('/{id_produto}/repor', response_model=ProdutoResponseSchema)
+async def repor_estoque(
+    id_produto: int,
+    schema: ReporEstoqueSchema,
+    session: Session = Depends(pegar_session),
+    usuario: Usuario = Depends(verificar_admin),
+):
+    produto = session.query(Produto).filter(Produto.id == id_produto).first()
+    if not produto:
+        raise HTTPException(404, 'Produto não encontrado.')
+
+    if schema.quantidade <= 0:
+        raise HTTPException(400, 'Quantidade deve ser maior que zero.')
+
+    try:
+        produto.estoque_atual += schema.quantidade
+        mov = MovimentoEstoque(
+            produto_id = produto.id,
+            tipo = 'ENTRADA',
+            quantidade=schema.quantidade,
+            motivo=schema.motivo,
+            usuario_id = usuario.id,
+        )
+        session.add(mov)
+        session.commit()
+        session.refresh(produto)
+
+    except Exception:
+        session.rollback()
+        raise HTTPException(500, 'Erro ao repor estoque!')
