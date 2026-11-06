@@ -121,3 +121,21 @@ async def adicionar_produto(
         raise HTTPException(500, 'Erro ao adicionar produto.')
 
     return atendimento
+
+@roteador_atendimentos.delete('/{id_atendimento}/itens/{id_item}', response_model=AtendimentoResponseSchema)
+async def remover_item(
+    id_atendimento: int,
+    id_item: int,
+    session: Session = Depends(pegar_session),
+    usuario: Usuario = Depends(verificar_token),
+):
+    atendimento = session.query(Atendimento).filter(Atendimento.id == id_atendimento).first()
+
+    if not atendimento:
+        raise HTTPException(404, 'Atendimento não encontrado.')
+    if atendimento.status != 'ABERTO':
+        raise HTTPException(400, 'Só é possível remover itens em atendimentos abertos.')
+    if not usuario.admin and atendimento.barbeiro_id != usuario.id:
+        raise HTTPException(403, 'Você não é o dono dessa comanda.')
+
+    
