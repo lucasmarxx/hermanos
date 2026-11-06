@@ -174,3 +174,35 @@ async def remover_item(
         raise HTTPException(500, 'Erro ao remover item.')
 
     return atendimento
+
+@roteador_atendimentos.post('/{id_atendimento}/finalizar', response_model=AtendimentoResponseSchema)
+async def finalizar_atendimento(
+    id_atendimento: int,
+    schema: FinalizarAtendimentoSchema,
+    session: Session = Depends(pegar_session),
+    usuario: Usuario = Depends(verificar_token),
+):
+    atendimento = session.query(Atendimento).filter(Atendimento.id == id_atendimento).first()
+
+    if not atendimento:
+        raise HTTPException(404, 'Atendimento não encontrado.')
+    if atendimento.status != 'ABERTO':
+        raise HTTPException(400, 'Esse atendimento já foi finalizado ou cancelado.')
+    if not usuario.admin and atendimento.barbeiro_id != usuario.id:
+        raise HTTPException(403, 'Você não é o dono dessa comanda.')
+
+    formas_validas = ['DINHEIRO', 'PIX', 'DEBITO', 'CREDITO']
+    if schema.forma_pagamento not in formas_validas:
+        raise HTTPException(400, f'Forma de pagamento inválida. Use {formas_validas}.')
+
+    try:
+        atendimento.status = 'FINALIZADO'
+        atendimento.forma_pagamento = schema.forma_pagamento
+        atendimento.data_fechamento = datetime.now(timezone.utc)
+        session.commit()
+        session.refresh(atendimento)
+    except Exception:
+        session.rollback()
+        raise HTTPException(500, 'Erro ao finalizar atendimento.')
+
+    return atendimento
