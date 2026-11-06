@@ -61,3 +61,63 @@ async def abrir_atendimento(
     session.refresh(atendimento)
     
     return atendimento
+
+@roteador_atendimentos.post('/{id_atendimento}/produtos', response_model=AtendimentoResponseSchema)
+async def adicionar_produto(
+    id_atendimento: int,
+    schema: AdicionarProdutoSchema,
+    session: Session = Depends(pegar_session),
+    usuario: Usuario = Depends(verificar_token),
+):
+    atendimento = session.query(Atendimento).filter(Atendimento.id == id_atendimento).first()
+
+    if not atendimento:
+        raise HTTPException(404, 'Atendimento não encontrado')
+
+    if atendimento.status != 'ABERTO':
+        raise HTTPException(400, 'Só é possível adicionar produtos a atendimentos abertos.')
+
+    if not usuario.admin and atendimento.barbeiro_id != usuario.id:
+        raise HTTPException(403, 'Você não é o dono desta comanda.')
+
+    produto = session.query(Produto).filter(Produto.id == schema.produto_id).first()
+    if not produto or not produto.ativo:
+        raise HTTPException(404, 'Produto não encontrado ou inativo.')
+    if produto.estoque_atual < schema.quantidade:
+        raise HTTPException(400, f'Estoque insuficiente. Disponível: {produto.estoque_atual}.')
+
+    try:
+        ### BAIXA O ESTOQUE E REGISTRA O MOVIMENTO
+        produto.estoque_atual -= schema.quantidade
+        mov = MovimentoEstoque(
+            produto_id = produto.id,
+            tipo = 'SAIDA',
+            quantidade = schema.quantidade,
+            motivo = 'VENDA',
+            usuario_id = usuario.id,
+        )
+
+        session.add(mov)
+
+        ### CRIA O ITEM NA COMANDA
+        item = ItemAtendimento(
+            atendimento_id = atendimento.id,
+            tipo = 'PRODUTO',
+            produto_id = produto.id,
+            quantidade = schema.quantidade,
+            preco_unitario = produto.preco_venda,
+        )
+
+        session.add(item)
+
+        ### ATUALIZA O TOTAL
+        session.flush()  ## ATUALIZA O RELACIONAMENTO ITENS DO ATENDIMENTO
+        atendimento.recalcular_total()
+
+        session.commit()
+        session.refresh(atendimento)
+    except Exception:
+        session.rollback()
+        raise HTTPException(500, 'Erro ao adicionar produto.')
+
+    return atendimento
