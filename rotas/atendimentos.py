@@ -259,3 +259,15 @@ async def listar_abertos(
         query = query.filter(Atendimento.barbeiro_id == usuario.id)
 
     return query.all()
+
+@roteador_atendimentos.get('/meus', response_mode=List[AtendimentoResponseSchema])
+async def listar_meus_atendimentos(
+    session: Session = Depends(pegar_session),
+    usuario: Usuario = Depends(verificar_token),
+):
+    return(
+        session.query(Atendimento)
+        .filter(Atendimento.barbeiro_id == usuario.id)
+        .order_by(Atendimento.data_criacao.desc())
+        .all()
+    )
