@@ -85,5 +85,26 @@ async def repor_estoque(
 
     return produto
 
+@roteador_produtos.get('/{id_produto}/historico')
+async def historico_estoque(
+    id_produto: int,
+    session: Session = Depends(pegar_session),
+    usuario: Usuario = Depends(verificar_admin),
+):
+    produto = session.query(Produto).filter(Produto.id == id_produto).first()
+    if not produto:
+        raise HTTPException(404, 'Produto não encontrado.')
 
-    
+    movs = (
+        session.query(MovimentoEstoque).filter(MovimentoEstoque.produto_id == id_produto).order_by(MovimentoEstoque.data.desc()).all()
+    )
+    return [
+        {
+            'id': m.id,
+            'tipo': m.tipo,
+            'quantidade': m.quantidade,
+            'motivo': m.motivo,
+            'data': m.data
+        } 
+        for m in movs
+    ]
