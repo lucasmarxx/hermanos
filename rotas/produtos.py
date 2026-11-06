@@ -82,3 +82,8 @@ async def repor_estoque(
     except Exception:
         session.rollback()
         raise HTTPException(500, 'Erro ao repor estoque!')
+
+    return produto
+
+
+    
