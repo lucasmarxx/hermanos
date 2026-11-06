@@ -247,3 +247,15 @@ async def cancelar_atendimento(
         raise HTTPException(500, 'Erro ao cancelar atendimento.')
 
     return atendimento
+
+@roteador_atendimentos.get('/abertos', response_model=List[AtendimentoResponseSchema])
+async def listar_abertos(
+    session: Session = Depends(pegar_session),
+    usuario: Usuario = Depends(verificar_token),
+):
+    query = session.query(Atendimento).filter(Atendimento.status == 'ABERTO')
+
+    if not usuario.admin:
+        query = query.filter(Atendimento.barbeiro_id == usuario.id)
+
+    return query.all()
