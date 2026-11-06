@@ -206,3 +206,44 @@ async def finalizar_atendimento(
         raise HTTPException(500, 'Erro ao finalizar atendimento.')
 
     return atendimento
+
+@roteador_atendimentos.post('/{id_atendimento}/cancelar', response_model=AtendimentoResponseSchema)
+async def cancelar_atendimento(
+    id_atendimento: int,
+    session: Session = Depends(pegar_session),
+    usuario: Usuario = Depends(verificar_token),
+):
+    atendimento = session.query(Atendimento).filter(Atendimento.id == id_atendimento).first()
+
+    if not atendimento:
+        raise HTTPException(404, 'Atendimento não encontrado.')
+    if atendimento.status != 'ABERTO':
+        raise HTTPException(400, 'Só é possível cancelar atendimentos em aberto.')
+    if not usuario.admin and atendimento.barbeiro_id != usuario.id:
+        raise HTTPException(403, 'Você não é o dono dessa comanda.')
+
+    try:
+        ### DEVOLVE TODOS OS PRODUTOS AO ESTOQUE
+        for item in atendimento.itens:
+            if item.tipo == 'PRODUTO':
+                produto = session.query(Produto).filter(Produto.id == item.produto_id).first()
+                produto.estoque_atual += item.quantidade
+                mov = MovimentoEstoque(
+                    produto_id = produto.id,
+                    tipo = 'ENTRADA',
+                    quantidade = item.quantidade,
+                    motivo = 'CANCELAMENTO_COMANDA',
+                    usuario_id = usuario.id,
+                )
+                session.add(mov)
+
+        atendimento.status = 'CANCELADO'
+        atendimento.data_fechamento = datetime.now(timezone.utc)
+        session.commit()
+        session.refresh(atendimento)
+
+    except Exception:
+        session.rollback()
+        raise HTTPException(500, 'Erro ao cancelar atendimento.')
+
+    return atendimento
