@@ -138,4 +138,39 @@ async def remover_item(
     if not usuario.admin and atendimento.barbeiro_id != usuario.id:
         raise HTTPException(403, 'Você não é o dono dessa comanda.')
 
-    
+    ## BUSCAR O ITEM ANTES DE TENTAR ACESSAR PROPRIEDADES
+
+    item = session.query(ItemAtendimento).filter(
+        ItemAtendimento.id == id_item,
+        ItemAtendimento.atendimento_id == id_atendimento).first()
+
+    if not item:
+        raise HTTPException(404, 'Item não encontrado nessa comanda.')
+
+    try:
+        # SE FOR PRODUTO, DEVOLVE AO ESTOQUE
+        if item.tipo == 'PRODUTO':
+            produto = session.query(Produto).filter(Produto.id == item.produto_id).first()
+            produto.estoque_atual += item.quantidade
+            mov = MovimentoEstoque(
+                produto_id = produto.id,
+                tipo = 'ENTRADA',
+                quantidade = item.quantidade,
+                motivo = 'CANCELAMENTO',
+                usuario_id = usuario.id,
+            )
+
+            session.add(mov)
+
+        session.delete(item)
+        session.flush()
+        atendimento.recalcular_total()
+
+        session.commit()
+        session.refresh(atendimento)
+
+    except Exception:
+        session.rollback()
+        raise HTTPException(500, 'Erro ao remover item.')
+
+    return atendimento
