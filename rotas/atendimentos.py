@@ -260,7 +260,7 @@ async def listar_abertos(
 
     return query.all()
 
-@roteador_atendimentos.get('/meus', response_mode=List[AtendimentoResponseSchema])
+@roteador_atendimentos.get('/meus', response_model=List[AtendimentoResponseSchema])
 async def listar_meus_atendimentos(
     session: Session = Depends(pegar_session),
     usuario: Usuario = Depends(verificar_token),
