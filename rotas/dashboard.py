@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 from datetime import datetime, date, timezone, timedelta
@@ -73,3 +73,49 @@ async def resumo_geral(
         'produtos_em_alerta': alertas,
         'comandas_abertas': abertos,
     }
+
+@roteador_dashboard.get('/ranking-barbeiros')
+async def ranking_barbeiros(
+        mes: Optional[str] = None,
+        session: Session = Depends(pegar_session),
+        usuario: Usuario = Depends(verificar_admin),
+):
+    if mes:
+        try:
+            ano, mes_num = map(int, mes.split('-'))
+            inicio = datetime(ano, mes_num, 1, tzinfo = timezone.utc)
+            fim = datetime(ano +1, 1, 1, tzinfo=timezone.utc) if mes_num == 12 else datetime(ano, mes_num + 1, 1, tzinfo = timezone.utc)
+        except Exception:
+            raise HTTPException(400, 'Mês inválido. Use YYYY-MM.')
+
+    else:
+        hoje = date.today()
+        inicio = datetime(hoje.year, hoje.month, 1, tzinfo=timezone.utc)
+        fim = datetime(hoje.year + 1, 1, 1, tzinfo=timezone.utc) if hoje.month == 12 else datetime(hoje.year, hoje.month +1, 1, tzinfo=timezone.utc)
+
+    resultado = (
+        session.query(
+            Usuario.id,
+            Usuario.nome,
+            func.count(Atendimento.id).label('qtd'),
+            func.sum(Atendimento.total).label('total'),
+        )
+        .join(Atendimento, Atendimento.barbeiro_id == Usuario.id)
+        .filter(
+            Atendimento.status == 'FINALIZADO',
+            Atendimento.data_fechamento >= inicio,
+            Atendimento.data_fechamento < fim,
+        )
+        .group_by(Usuario.id, Usuario.nome)
+        .order_by(func.sum(Atendimento.total).desc())
+        .all()
+    )
+
+    return [
+        {
+            'barbeiro_id': r.id,
+            'barbeiro_nome': r.nome,
+            'qtd_atendimentos': r.qtd,
+            'total_faturado': float(r.total or 0),
+        } for r in resultado
+    ]
