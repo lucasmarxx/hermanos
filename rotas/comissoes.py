@@ -64,3 +64,46 @@ async def comissoes_por_barbeiro(
             } for c in comissoes
         ],
     }
+
+@roteador_comissoes.post('/barbeiro/{id_barbeiro}/pagar')
+async def pagar_comissoes(
+    id_barbeiro: int,
+    mes: Optional[str] = None,
+    session: Session = Depends(pegar_session),
+    usuario: Usuario = Depends(verificar_admin),
+):
+    barbeiro = session.query(Usuario).filter(Usuario.id == id_barbeiro).first()
+    if not barbeiro:
+        raise HTTPException(404, 'Barbeiro não encontrado.')
+
+    query = session.query(Comissao).filter(
+        Comissao.barbeiro_id == id_barbeiro,
+        Comissao.pago == False,
+    )
+    if mes:
+        try:
+            ano, mes_num = map(int, mes.split('-'))
+            inicio = datetime(ano, mes_num, 1, tzinfo=timezone.utc)
+            fim = datetime(ano + 1, 1, 1, tzinfo=timezone.utc) if mes_num == 12 else datetime(ano, mes_num +1, 1, tzinfo = timezone.utc)
+            query = query.filter(Comissao.data_criacao >= inicio, Comissao.data_criacao < fim)
+
+        except Exception:
+            raise HTTPException(400, 'Mês inválido. Use YYYY-MM.')
+
+    try:
+        comissoes = query.all()
+        total_pago = sum(float(c.valor) for c in comissoes)
+        agora = datetime.now(timezone.utc)
+        for c in comissoes:
+            c.pago = True
+            c.data_pagamento = agora
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise HTTPException(500, 'Erro ao pagar comissões.')
+
+    return{
+        'barbeiro': barbeiro.nome,
+        'qtd_paga': len(comissoes),
+        'total_pago': total_pago,
+    }
