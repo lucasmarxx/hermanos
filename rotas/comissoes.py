@@ -107,3 +107,5 @@ async def pagar_comissoes(
         'qtd_paga': len(comissoes),
         'total_pago': total_pago,
     }
+
+######## É O 'CLIQUE DE PAGAMENTO' DE COMISSOES, CLIQUE DO GERENTE
