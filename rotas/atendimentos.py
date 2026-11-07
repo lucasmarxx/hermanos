@@ -204,7 +204,7 @@ async def finalizar_atendimento(
         #### COMISSAO ####
 
         barbeiro = session.query(Usuario).filter(Usuario.id == atendimento.barbeiro_id).first()
-        percentual = barbeiro.percentual_comussao or 50.00
+        percentual = barbeiro.percentual_comissao or 50.00
         valor_comissao = (atendimento.total * percentual) / 100
 
         comissao = Comissao(
