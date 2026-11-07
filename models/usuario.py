@@ -11,7 +11,7 @@ class Usuario(Base):
     senha = Column(String, nullable=False)
     ativo = Column(Boolean, default=True, nullable=False)
     role = Column(String, default='barbeiro', nullable=False)  # admin | barbeiro
-    percentual_comissao = Column(Numeric(5, 2), default=50.00, nullable=False)
+    percentual_comissao = Column(Numeric(5, 2), default=50.00, server_default='50.00', nullable=False)
 
     @property
     def admin(self) -> bool:
