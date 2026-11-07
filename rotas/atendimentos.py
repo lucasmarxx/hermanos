@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List
 from datetime import datetime, timezone
+from models import Comissao
 
 from dependencies import pegar_session, verificar_token, verificar_admin
 from models import (
@@ -193,14 +194,30 @@ async def finalizar_atendimento(
 
     formas_validas = ['DINHEIRO', 'PIX', 'DEBITO', 'CREDITO']
     if schema.forma_pagamento not in formas_validas:
-        raise HTTPException(400, f'Forma de pagamento inválida. Use {formas_validas}.')
+        raise HTTPException(400, f'Forma de pagamento inválida. Use: {formas_validas}.')
 
     try:
         atendimento.status = 'FINALIZADO'
         atendimento.forma_pagamento = schema.forma_pagamento
         atendimento.data_fechamento = datetime.now(timezone.utc)
+
+        #### COMISSAO ####
+
+        barbeiro = session.query(Usuario).filter(Usuario.id == atendimento.barbeiro_id).first()
+        percentual = barbeiro.percentual_comussao or 50.00
+        valor_comissao = (atendimento.total * percentual) / 100
+
+        comissao = Comissao(
+            atendimento_id = atendimento.id,
+            barbeiro_id = barbeiro.id,
+            valor = valor_comissao,
+            percentual = percentual,
+        )
+        session.add(comissao)
+
         session.commit()
         session.refresh(atendimento)
+
     except Exception:
         session.rollback()
         raise HTTPException(500, 'Erro ao finalizar atendimento.')
