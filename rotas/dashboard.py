@@ -119,3 +119,24 @@ async def ranking_barbeiros(
             'total_faturado': float(r.total or 0),
         } for r in resultado
     ]
+
+@roteador_dashboard.get('/servicos-mais-vendidos')
+async def servicos_mais_vendidos(
+    session: Session = Depends(pegar_session),
+    usuario: Usuario = Depends(verificar_admin),
+):
+    resultado = (
+        session.query(
+            Servico.nome,
+            func.count(ItemAtendimento.id).label('qtd'),
+        )
+        .join(ItemAtendimento, ItemAtendimento.servico_id == Servico.id)
+        .join(Atendimento, Atendimento.id == ItemAtendimento.atendimento_id)
+        .filter(Atendimento.status == 'FINALIZADO')
+        .group_by(Servico.nome)
+        .order_by(func.count(ItemAtendimento.id).desc())
+        .limit(10)
+        .all()
+    )
+
+    return [{'servico': r.nome, 'qtd_vendida': r.qtd} for r in resultado]
