@@ -4,6 +4,7 @@ from models.produto import Produto
 from models.atendimento import Atendimento
 from models.atendimento import ItemAtendimento
 from models.movimento_estoque import MovimentoEstoque
+from models.comissao import Comissao
 
 __all__ = [
     'Usuario',
@@ -12,4 +13,5 @@ __all__ = [
     'Atendimento',
     'ItemAtendimento',
     'MovimentoEstoque',
+    'Comissao'
 ]
