@@ -62,3 +62,56 @@ async def caixa_do_dia(
         'total_comissoes': float(comissoes),
         'lucro_loja': total - float(comissoes),
     }
+
+@roteador_caixa.get('/periodo')
+async def caixa_por_periodo(
+    inicio: str,  # YYYY-MM-DD
+    fim: str,     # YYYY-MM-DD
+    session: Session = Depends(pegar_session),
+    usuario: Usuario = Depends(verificar_admin),
+):
+    try:
+        data_inicio = datetime.strptime(inicio, '%Y-%m-%d').date()
+        data_fim = datetime.strptime(fim, '%Y-%m-%d').date()
+    except ValueError:
+        raise HTTPException(400, 'Datas inválidas. Use YYYY-MM-DD.')
+
+    if data_inicio > data_fim:
+        raise HTTPException(400, 'Data inicial deve ser anterior à final.')
+
+    inicio_dt = datetime.combine(data_inicio, datetime.min.time()).replace(tzinfo=timezone.utc)
+    fim_dt = datetime.combine(data_fim, datetime.max.time()).replace(tzinfo=timezone.utc)
+
+    atendimentos = (
+        session.query(Atendimento)
+        .filter(
+            Atendimento.status == 'FINALIZADO',
+            Atendimento.data_fechamento >= inicio_dt,
+            Atendimento.data_fechamento <= fim_dt,
+        ).all()
+    )
+
+    por_forma = {'DINHEIRO': 0, 'PIX': 0, 'DEBITO': 0, 'CREDITO': 0}
+    total = 0
+    for a in atendimentos:
+        por_forma[a.forma_pagamento] = por_forma.get(a.forma_pagamento, 0) + float(a.total)
+        total += float(a.total)
+
+    comissoes = (
+        session.query(func.sum(Comissao.valor))
+        .join(Atendimento)
+        .filter(
+            Atendimento.status == 'FINALIZADO',
+            Atendimento.data_fechamento >= inicio_dt,
+            Atendimento.data_fechamento <= fim_dt,
+        ).scalar()
+    ) or 0
+
+    return {
+        'periodo': {'inicio': inicio, 'fim': fim},
+        'qtd_atendimentos': len(atendimentos),
+        'total_recebido': total,
+        'por_forma_pagamento': por_forma,
+        'total_comissoes': float(comissoes),
+        'lucro_loja': total - float(comissoes),
+    }
