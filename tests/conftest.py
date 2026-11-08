@@ -17,3 +17,13 @@ engine_teste = create_engine(
 )
 
 SessionTeste = sessionmaker(bind=engine_teste)
+
+@pytest.fixture
+def client():
+    Base.metadata.create_all(bind=engine_teste)
+    app.dependency_overrides[pegar_session] = lambda: SessionTeste()
+    with TestClient(app) as c:
+        yield c
+
+    Base.metadata.drop_all(bind=engine_teste)
+    app.dependency_overrides.clear()
