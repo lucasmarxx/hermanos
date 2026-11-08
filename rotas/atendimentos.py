@@ -1,19 +1,23 @@
+from datetime import UTC, datetime
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from typing import List
-from datetime import datetime, timezone
-from models import Comissao
 
-from dependencies import pegar_session, verificar_token, verificar_admin
+from dependencies import pegar_session, verificar_token
 from models import (
-    Usuario, Atendimento, ItemAtendimento, Servico, Produto, MovimentoEstoque
+    Atendimento,
+    Comissao,
+    ItemAtendimento,
+    MovimentoEstoque,
+    Produto,
+    Servico,
+    Usuario,
 )
-
 from schemas.atendimento import (
     AbrirAtendimentoSchema,
     AdicionarProdutoSchema,
-    FinalizarAtendimentoSchema,
     AtendimentoResponseSchema,
+    FinalizarAtendimentoSchema,
 )
 
 roteador_atendimentos = APIRouter(prefix='/atendimentos', tags=['atendimentos'])
@@ -199,7 +203,7 @@ async def finalizar_atendimento(
     try:
         atendimento.status = 'FINALIZADO'
         atendimento.forma_pagamento = schema.forma_pagamento
-        atendimento.data_fechamento = datetime.now(timezone.utc)
+        atendimento.data_fechamento = datetime.now(UTC)
 
         #### COMISSAO ####
 
@@ -255,7 +259,7 @@ async def cancelar_atendimento(
                 session.add(mov)
 
         atendimento.status = 'CANCELADO'
-        atendimento.data_fechamento = datetime.now(timezone.utc)
+        atendimento.data_fechamento = datetime.now(UTC)
         session.commit()
         session.refresh(atendimento)
 
@@ -265,7 +269,7 @@ async def cancelar_atendimento(
 
     return atendimento
 
-@roteador_atendimentos.get('/abertos', response_model=List[AtendimentoResponseSchema])
+@roteador_atendimentos.get('/abertos', response_model=list[AtendimentoResponseSchema])
 async def listar_abertos(
     session: Session = Depends(pegar_session),
     usuario: Usuario = Depends(verificar_token),
@@ -277,7 +281,7 @@ async def listar_abertos(
 
     return query.all()
 
-@roteador_atendimentos.get('/meus', response_model=List[AtendimentoResponseSchema])
+@roteador_atendimentos.get('/meus', response_model=list[AtendimentoResponseSchema])
 async def listar_meus_atendimentos(
     session: Session = Depends(pegar_session),
     usuario: Usuario = Depends(verificar_token),

@@ -1,13 +1,12 @@
 from fastapi import Depends, HTTPException
 from fastapi.security import OAuth2PasswordBearer
-from sqlalchemy.orm import Session
+from jose import JWTError, jwt
 from pwdlib import PasswordHash
-from jose import jwt, JWTError
+from sqlalchemy.orm import Session
 
+from config import ALGORITHM, SECRET_KEY
 from database import SessionLocal
 from models import Usuario
-from config import SECRET_KEY, ALGORITHM
-
 
 bcrypt_context = PasswordHash.recommended()
 oauth2_schema = OAuth2PasswordBearer(tokenUrl='/autenticacao/login-form')

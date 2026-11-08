@@ -1,18 +1,17 @@
+from datetime import UTC, datetime
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from sqlalchemy import func
-from datetime import datetime, timezone
-from typing import Optional
 
-from dependencies import pegar_session, verificar_token, verificar_admin
-from models import Comissao, Usuario, Atendimento
+from dependencies import pegar_session, verificar_admin, verificar_token
+from models import Comissao, Usuario
 
 roteador_comissoes = APIRouter(prefix='/comissoes', tags=['comissoes'])
 
 @roteador_comissoes.get('/barbeiro/{id_barbeiro}')
 async def comissoes_por_barbeiro(
     id_barbeiro: int,
-    mes: Optional[str] = None,    # 'YYYY-MM'
+    mes: str | None = None,    # 'YYYY-MM'
     session: Session = Depends(pegar_session),
     usuario: Usuario = Depends(verificar_token),
 ):
@@ -29,11 +28,11 @@ async def comissoes_por_barbeiro(
     if mes:
         try:
             ano, mes_num = map(int, mes.split('-'))
-            inicio = datetime(ano, mes_num, 1, tzinfo=timezone.utc)
+            inicio = datetime(ano, mes_num, 1, tzinfo=UTC)
             if mes_num == 12:
-                fim = datetime(ano + 1, 1, 1, tzinfo=timezone.utc)
+                fim = datetime(ano + 1, 1, 1, tzinfo=UTC)
             else:
-                fim = datetime(ano, mes_num + 1, 1, tzinfo=timezone.utc)
+                fim = datetime(ano, mes_num + 1, 1, tzinfo=UTC)
 
             query = query.filter(Comissao.data_criacao >= inicio, Comissao.data_criacao < fim)
 
@@ -68,7 +67,7 @@ async def comissoes_por_barbeiro(
 @roteador_comissoes.post('/barbeiro/{id_barbeiro}/pagar')
 async def pagar_comissoes(
     id_barbeiro: int,
-    mes: Optional[str] = None,
+    mes: str | None = None,
     session: Session = Depends(pegar_session),
     usuario: Usuario = Depends(verificar_admin),
 ):
@@ -83,8 +82,8 @@ async def pagar_comissoes(
     if mes:
         try:
             ano, mes_num = map(int, mes.split('-'))
-            inicio = datetime(ano, mes_num, 1, tzinfo=timezone.utc)
-            fim = datetime(ano + 1, 1, 1, tzinfo=timezone.utc) if mes_num == 12 else datetime(ano, mes_num +1, 1, tzinfo = timezone.utc)
+            inicio = datetime(ano, mes_num, 1, tzinfo=UTC)
+            fim = datetime(ano + 1, 1, 1, tzinfo=UTC) if mes_num == 12 else datetime(ano, mes_num +1, 1, tzinfo = UTC)
             query = query.filter(Comissao.data_criacao >= inicio, Comissao.data_criacao < fim)
 
         except Exception:
@@ -93,7 +92,7 @@ async def pagar_comissoes(
     try:
         comissoes = query.all()
         total_pago = sum(float(c.valor) for c in comissoes)
-        agora = datetime.now(timezone.utc)
+        agora = datetime.now(UTC)
         for c in comissoes:
             c.pago = True
             c.data_pagamento = agora

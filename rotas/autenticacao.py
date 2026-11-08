@@ -1,24 +1,24 @@
+from datetime import UTC, datetime, timedelta
+
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
-from jose import jwt
-from datetime import datetime, timedelta, timezone
 from fastapi.security import OAuth2PasswordRequestForm
+from jose import jwt
+from sqlalchemy.orm import Session
 
-from dependencies import pegar_session, bcrypt_context, verificar_token
-from models import Usuario
-from schemas.usuario import UsuarioSchema, LoginSchema
 from config import (
-    SECRET_KEY,
+    ACCESS_TOKEN_EXPIRE_MINUTES,
     ALGORITHM,
-    ACCESS_TOKEN_EXPIRE_MINUTES, 
-    REFRESH_TOKEN_EXPIRE_DAYS
+    REFRESH_TOKEN_EXPIRE_DAYS,
+    SECRET_KEY,
 )
-
+from dependencies import bcrypt_context, pegar_session, verificar_token
+from models import Usuario
+from schemas.usuario import LoginSchema, UsuarioSchema
 
 roteador_autenticacao = APIRouter(prefix='/autenticacao', tags=['autenticacao'])
 
 def criar_token(id_usuario: int, duracao: timedelta):
-    agora = datetime.now(timezone.utc)
+    agora = datetime.now(UTC)
     payload = {'sub': str(id_usuario), 'exp': int((agora + duracao).timestamp())}
 
     return jwt.encode(payload, SECRET_KEY, ALGORITHM)

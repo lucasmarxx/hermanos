@@ -1,13 +1,13 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from rotas.autenticacao import roteador_autenticacao
-from rotas.servicos import roteador_servicos
-from rotas.produtos import roteador_produtos
+
 from rotas.atendimentos import roteador_atendimentos
+from rotas.autenticacao import roteador_autenticacao
 from rotas.caixa import roteador_caixa
 from rotas.comissoes import roteador_comissoes
 from rotas.dashboard import roteador_dashboard
-
+from rotas.produtos import roteador_produtos
+from rotas.servicos import roteador_servicos
 
 app = FastAPI(title = 'Barbearia API', version = '0.1.0')
 

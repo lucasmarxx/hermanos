@@ -1,11 +1,11 @@
+from datetime import UTC, date, datetime
+
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
 from sqlalchemy import func
-from datetime import datetime, date, timezone, timedelta
-from typing import Optional
+from sqlalchemy.orm import Session
 
 from dependencies import pegar_session, verificar_admin
-from models import Atendimento, Comissao, Usuario, Produto, Servico, ItemAtendimento
+from models import Atendimento, ItemAtendimento, Produto, Servico, Usuario
 
 roteador_dashboard = APIRouter(prefix='/dashboard', tags=['dashboard'])
 
@@ -15,8 +15,8 @@ async def resumo_geral(
     usuario: Usuario = Depends(verificar_admin),
 ):
     hoje = date.today()
-    inicio_hoje = datetime.combine(hoje, datetime.min.time()).replace(tzinfo=timezone.utc)
-    inicio_mes = datetime(hoje.year, hoje.month, 1, tzinfo=timezone.utc)
+    inicio_hoje = datetime.combine(hoje, datetime.min.time()).replace(tzinfo=UTC)
+    inicio_mes = datetime(hoje.year, hoje.month, 1, tzinfo=UTC)
 
     ##### FATURAMENTO DIA
 
@@ -76,22 +76,22 @@ async def resumo_geral(
 
 @roteador_dashboard.get('/ranking-barbeiros')
 async def ranking_barbeiros(
-        mes: Optional[str] = None,
+        mes: str | None = None,
         session: Session = Depends(pegar_session),
         usuario: Usuario = Depends(verificar_admin),
 ):
     if mes:
         try:
             ano, mes_num = map(int, mes.split('-'))
-            inicio = datetime(ano, mes_num, 1, tzinfo = timezone.utc)
-            fim = datetime(ano +1, 1, 1, tzinfo=timezone.utc) if mes_num == 12 else datetime(ano, mes_num + 1, 1, tzinfo = timezone.utc)
+            inicio = datetime(ano, mes_num, 1, tzinfo = UTC)
+            fim = datetime(ano +1, 1, 1, tzinfo=UTC) if mes_num == 12 else datetime(ano, mes_num + 1, 1, tzinfo = UTC)
         except Exception:
             raise HTTPException(400, 'Mês inválido. Use YYYY-MM.')
 
     else:
         hoje = date.today()
-        inicio = datetime(hoje.year, hoje.month, 1, tzinfo=timezone.utc)
-        fim = datetime(hoje.year + 1, 1, 1, tzinfo=timezone.utc) if hoje.month == 12 else datetime(hoje.year, hoje.month +1, 1, tzinfo=timezone.utc)
+        inicio = datetime(hoje.year, hoje.month, 1, tzinfo=UTC)
+        fim = datetime(hoje.year + 1, 1, 1, tzinfo=UTC) if hoje.month == 12 else datetime(hoje.year, hoje.month +1, 1, tzinfo=UTC)
 
     resultado = (
         session.query(

@@ -1,5 +1,7 @@
-from sqlalchemy import Column, Integer, String, Boolean, Numeric
+from sqlalchemy import Boolean, Column, Integer, Numeric, String
+
 from database import Base
+
 
 class Produto(Base):
     __tablename__ = 'produtos'

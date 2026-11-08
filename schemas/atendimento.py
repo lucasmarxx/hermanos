@@ -1,12 +1,13 @@
-from pydantic import BaseModel
-from decimal import Decimal
-from typing import Optional, List
 from datetime import datetime
+from decimal import Decimal
+
+from pydantic import BaseModel
+
 
 class AbrirAtendimentoSchema(BaseModel):
     # cliente_nome: Optional[str] = None   #### Nome não é necessário, serve para edição posterior
-    servico_ids: List[int]
-    barbeiro_id: Optional[int] = None ### só admin usa; barbeiro usa o do token
+    servico_ids: list[int]
+    barbeiro_id: int | None = None ### só admin usa; barbeiro usa o do token
 
 class AdicionarProdutoSchema(BaseModel):
     produto_id: int
@@ -18,8 +19,8 @@ class FinalizarAtendimentoSchema(BaseModel):
 class ItemAtendimentoResponseSchema(BaseModel):
     id: int
     tipo: str
-    servico_id: Optional[int]
-    produto_id: Optional[int]
+    servico_id: int | None
+    produto_id: int | None
     quantidade: int
     preco_unitario: Decimal
 
@@ -29,13 +30,13 @@ class ItemAtendimentoResponseSchema(BaseModel):
 class AtendimentoResponseSchema(BaseModel):
     id: int
     barbeiro_id: int
-    cliente_nome: Optional[str]
+    cliente_nome: str | None
     data_criacao: datetime
-    data_fechamento: Optional[datetime]
+    data_fechamento: datetime | None
     status: str
-    forma_pagamento: Optional[str]
+    forma_pagamento: str | None
     total: Decimal
-    itens: List[ItemAtendimentoResponseSchema] = []
+    itens: list[ItemAtendimentoResponseSchema] = []
 
     class Config:
         from_attributes = True

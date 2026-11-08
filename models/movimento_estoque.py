@@ -1,7 +1,10 @@
-from sqlalchemy import Column, Integer, String, DateTime, ForeignKey
+from datetime import UTC, datetime
+
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, String
 from sqlalchemy.orm import relationship
-from datetime import datetime, timezone
+
 from database import Base
+
 
 class MovimentoEstoque(Base):
     __tablename__ = 'movimentos_estoque'
@@ -12,7 +15,7 @@ class MovimentoEstoque(Base):
     quantidade = Column(Integer, nullable=False)
     motivo = Column(String, nullable=False) # VENDA | REPOSICAO | AJUSTE | CANCELAMENTO | PERDA
     usuario_id = Column(Integer, ForeignKey('usuarios.id'), nullable=True)
-    data = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+    data = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
 
     produto = relationship('Produto')
     usuario = relationship('Usuario')
