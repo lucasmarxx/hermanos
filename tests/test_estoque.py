@@ -20,7 +20,6 @@ def test_estoque_toddynho(client):
         'estoque_atual': 50,
         'estoque_minimo': 5
     })
-
     assert r.status_code == 401
 
 def test_estoque_coca_zero(client):

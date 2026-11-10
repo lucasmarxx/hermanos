@@ -8,6 +8,10 @@ from database import Base
 from dependencies import pegar_session
 from main import app
 
+import random
+servicos_atendimento = ['corte social', 'corte degrade', 'degrade e barba']
+randomiza_atendimento = random.randint(1, len(servicos_atendimento))
+
 ############# BANCO TESTE, NÃO AFETA O PRINCIPAL DO PROJETO ###############
 
 engine_teste = create_engine(
