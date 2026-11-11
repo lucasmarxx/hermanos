@@ -1,4 +1,4 @@
-## Projeto SaaS Barbearia
+## Projeto SaaS Barbearia _HERMANOS_
 
 Backend REST para gestão de barbearia: atendimentos, controle de estoque, caixa, comissões e dashboard (gerente).
 
@@ -60,4 +60,4 @@ uvicorn main:app --reload
 
 - `POST /autenticacao/login`
 - `GET /atendimentos/abertos`
-- `POST /caixa/dia` (admin)
+- `GET /caixa/dia` (admin)

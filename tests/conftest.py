@@ -1,3 +1,5 @@
+import random
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -9,7 +11,6 @@ from dependencies import pegar_session
 from main import app
 from models import Usuario
 
-import random
 servicos_atendimento = ['corte social', 'corte degrade', 'degrade e barba']
 randomiza_atendimento = random.randint(1, len(servicos_atendimento))
 
