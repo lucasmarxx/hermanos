@@ -1,7 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 
 class AbrirAtendimentoSchema(BaseModel):
@@ -24,8 +24,7 @@ class ItemAtendimentoResponseSchema(BaseModel):
     quantidade: int
     preco_unitario: Decimal
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes = True)
 
 class AtendimentoResponseSchema(BaseModel):
     id: int
@@ -38,6 +37,5 @@ class AtendimentoResponseSchema(BaseModel):
     total: Decimal
     itens: list[ItemAtendimentoResponseSchema] = []
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes = True)
 

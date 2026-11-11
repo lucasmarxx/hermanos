@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 
 class ProdutoCreateSchema(BaseModel):
@@ -19,8 +19,7 @@ class ProdutoResponseSchema(BaseModel):
     estoque_minimo: int
     ativo: bool
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes = True)
 
 class ReporEstoqueSchema(BaseModel):
     quantidade: int

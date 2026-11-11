@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 
 class ServicoCreateSchema(BaseModel):
@@ -13,5 +13,4 @@ class ServicoResponseSchema(BaseModel):
     preco: Decimal
     ativo: bool
 
-    class Config:
-        from_attributes = True ##### (no pydantic v2, substitui o antigo orm_mode = True)
+    model_config = ConfigDict(from_attributes = True)
