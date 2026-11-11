@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Comandas — Barbearia Hermanos</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-neutral-950 min-h-screen text-white">
+
+    <!-- ===== HEADER ===== -->
+    <header class="bg-neutral-900 border-b border-neutral-800 p-4 flex justify-between items-center">
+        <div>
+            <h1 class="text-lg font-bold text-yellow-500">Hermanos</h1>
+            <p class="text-xs text-neutral-400" id="usuario-info">Carregando...</p>
+        </div>
+        <button id="btn-sair"
+            class="text-sm text-neutral-400 hover:text-red-400 transition">
+            Sair
+        </button>
+    </header>
+
+    <!-- ===== CONTEÚDO ===== -->
+    <main class="p-4 max-w-2xl mx-auto space-y-4">
+
+        <!-- Botão Nova Comanda -->
+        <button id="btn-nova-comanda"
+            class="w-full py-4 bg-yellow-500 hover:bg-yellow-600 text-neutral-950 font-bold rounded-xl transition text-lg">
+            + Nova Comanda
+        </button>
+
+        <!-- Título da lista -->
+        <h2 class="text-sm font-semibold text-neutral-400 uppercase tracking-wide">
+            Comandas em andamento
+        </h2>
+
+        <!-- Lista de comandas -->
+        <div id="lista-comandas" class="space-y-3">
+            <p class="text-neutral-500 text-center py-8">Carregando...</p>
+        </div>
+
+    </main>
+
+    <!-- ===== MODAL NOVA COMANDA ===== -->
+    <div id="modal-nova-comanda" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50">
+        <div class="bg-neutral-900 border border-neutral-800 rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto p-6 space-y-4">
+
+            <div class="flex justify-between items-center">
+                <h3 class="text-xl font-bold">Nova Comanda</h3>
+                <button id="btn-fechar-modal" class="text-neutral-400 hover:text-white text-2xl leading-none">&times;</button>
+            </div>
+
+            <div>
+                <label class="block text-sm text-neutral-300 mb-1">Cliente (opcional)</label>
+                <input type="text" id="input-cliente"
+                    class="w-full px-4 py-3 bg-neutral-800 rounded-lg border border-neutral-700 focus:border-yellow-500 focus:outline-none"
+                    placeholder="Nome do cliente">
+            </div>
+
+            <div>
+                <label class="block text-sm text-neutral-300 mb-2">Serviços</label>
+                <div id="lista-servicos" class="grid grid-cols-2 gap-2">
+                    <p class="text-neutral-500 text-sm col-span-2">Carregando...</p>
+                </div>
+            </div>
+
+            <div id="erro-modal" class="hidden bg-red-900/50 text-red-300 text-sm p-3 rounded-lg border border-red-800"></div>
+
+            <button id="btn-abrir-comanda"
+                class="w-full py-3 bg-yellow-500 hover:bg-yellow-600 text-neutral-950 font-bold rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed"
+                disabled>
+                Abrir Comanda
+            </button>
+        </div>
+    </div>
+
+    <!-- ===== MODAL ADICIONAR BEBIDA ===== -->
+    <div id="modal-bebida" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50">
+        <div class="bg-neutral-900 border border-neutral-800 rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto p-6 space-y-4">
+
+            <div class="flex justify-between items-center">
+                <h3 class="text-xl font-bold">Adicionar Bebida</h3>
+                <button id="btn-fechar-bebida" class="text-neutral-400 hover:text-white text-2xl leading-none">&times;</button>
+            </div>
+
+            <div>
+                <label class="block text-sm text-neutral-300 mb-2">Produtos disponíveis</label>
+                <div id="lista-produtos" class="space-y-2">
+                    <p class="text-neutral-500 text-sm">Carregando...</p>
+                </div>
+            </div>
+
+            <div id="erro-bebida" class="hidden bg-red-900/50 text-red-300 text-sm p-3 rounded-lg border border-red-800"></div>
+        </div>
+    </div>
+
+    <script src="api.js"></script>
+    <script>
+        // ===== PROTEÇÃO DE ROTA =====
+        exigirLogin();
+
+        // ===== ESTADO =====
+        let comandasAbertas = [];
+        let servicosDisponiveis = [];
+        let produtosDisponiveis = [];
+        let servicosSelecionados = new Set();
+        let comandaAtualParaBebida = null;
+
+        // ===== HELPERS =====
+        function formatarMoeda(valor) {
+            return Number(valor).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+        }
+
+        function mostrarErro(elementoId, mensagem) {
+            const el = document.getElementById(elementoId);
+            el.textContent = mensagem;
+            el.classList.remove("hidden");
+        }
+
+        function esconderErro(elementoId) {
+            document.getElementById(elementoId).classList.add("hidden");
+        }
+
+        // ===== CARREGAR DADOS INICIAIS =====
+        async function inicializar() {
+            // Mostra email do usuário logado
+            const usuario = pegarUsuario();
+            if (usuario?.email) {
+                document.getElementById("usuario-info").textContent = `Logado como: ${usuario.email}`;
+            }
+
+            await Promise.all([carregarComandas(), carregarServicos(), carregarProdutos()]);
+        }
+
+        // ===== COMANDAS =====
+        async function carregarComandas() {
+            const response = await apiFetch("/atendimentos/abertos");
+            if (!response) return;
+
+            if (!response.ok) {
+                mostrarErroLista("Erro ao carregar comandas.");
+                return;
+            }
+
+            comandasAbertas = await response.json();
+            renderizarComandas();
+        }
+
+        function renderizarComandas() {
+            const container = document.getElementById("lista-comandas");
+
+            if (comandasAbertas.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-12 text-neutral-500">
+                        <p class="text-4xl mb-2">✂️</p>
+                        <p>Nenhuma comanda aberta</p>
+                        <p class="text-xs mt-1">Clique em "Nova Comanda" para começar</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = comandasAbertas.map(comanda => `
+                <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4 space-y-3">
+                    
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="font-bold">${comanda.cliente_nome || "Cliente Avulso"}</p>
+                            <p class="text-xs text-neutral-500">
+                                Aberta às ${new Date(comanda.data_criacao).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
+                            </p>
+                        </div>
+                        <p class="text-xl font-bold text-yellow-500">${formatarMoeda(comanda.total)}</p>
+                    </div>
+
+                    <ul class="text-sm text-neutral-300 space-y-1">
+                        ${comanda.itens.map(item => `
+                            <li class="flex justify-between">
+                                <span>
+                                    ${item.tipo === "SERVICO" ? "✂️" : "🥤"}
+                                    ${item.tipo === "SERVICO" ? "Serviço" : "Produto"} 
+                                    x${item.quantidade}
+                                </span>
+                                <span>${formatarMoeda(item.preco_unitario * item.quantidade)}</span>
+                            </li>
+                        `).join("")}
+                    </ul>
+
+                    <div class="grid grid-cols-2 gap-2 pt-2">
+                        <button onclick="abrirModalBebida(${comanda.id})"
+                            class="py-2 bg-neutral-800 hover:bg-neutral-700 text-sm font-semibold rounded-lg transition">
+                            🥤 Bebida
+                        </button>
+                        <button onclick="finalizarComanda(${comanda.id})"
+                            class="py-2 bg-yellow-500 hover:bg-yellow-600 text-neutral-950 text-sm font-bold rounded-lg transition">
+                            ✓ Finalizar
+                        </button>
+                    </div>
+                </div>
+            `).join("");
+        }
+
+        function mostrarErroLista(msg) {
+            document.getElementById("lista-comandas").innerHTML = `
+                <p class="text-red-400 text-center py-8">${msg}</p>
+            `;
+        }
+
+        // ===== SERVIÇOS =====
+        async function carregarServicos() {
+            const response = await apiFetch("/servicos/");
+            if (!response || !response.ok) return;
+            servicosDisponiveis = await response.json();
+            renderizarServicosModal();
+        }
+
+        function renderizarServicosModal() {
+            const container = document.getElementById("lista-servicos");
+
+            if (servicosDisponiveis.length === 0) {
+                container.innerHTML = `<p class="text-neutral-500 text-sm col-span-2">Nenhum serviço cadastrado.</p>`;
+                return;
+            }
+
+            container.innerHTML = servicosDisponiveis.map(servico => `
+                <button onclick="toggleServico(${servico.id})"
+                    data-servico-id="${servico.id}"
+                    class="servico-btn p-3 bg-neutral-800 border-2 border-neutral-700 hover:border-yellow-500 rounded-lg text-left transition">
+                    <p class="font-semibold text-sm">${servico.nome}</p>
+                    <p class="text-yellow-500 text-xs font-bold">${formatarMoeda(servico.preco)}</p>
+                </button>
+            `).join("");
+        }
+
+        function toggleServico(id) {
+            if (servicosSelecionados.has(id)) {
+                servicosSelecionados.delete(id);
+            } else {
+                servicosSelecionados.add(id);
+            }
+            atualizarBotaoAbrir();
+        }
+
+        function atualizarBotaoAbrir() {
+            // Atualiza visual dos botões
+            document.querySelectorAll(".servico-btn").forEach(btn => {
+                const id = Number(btn.dataset.servicoId);
+                if (servicosSelecionados.has(id)) {
+                    btn.classList.add("border-yellow-500", "bg-yellow-500/10");
+                    btn.classList.remove("border-neutral-700");
+                } else {
+                    btn.classList.remove("border-yellow-500", "bg-yellow-500/10");
+                    btn.classList.add("border-neutral-700");
+                }
+            });
+
+            // Habilita botão de abrir se pelo menos 1 serviço foi escolhido
+            document.getElementById("btn-abrir-comanda").disabled = servicosSelecionados.size === 0;
+        }
+
+        // ===== PRODUTOS =====
+        async function carregarProdutos() {
+            const response = await apiFetch("/produtos/");
+            if (!response || !response.ok) return;
+            produtosDisponiveis = await response.json();
+        }
+
+        // ===== ABRIR NOVA COMANDAA =====
+        document.getElementById("btn-nova-comanda").addEventListener("click", () => {
+            servicosSelecionados.clear();
+            atualizarBotaoAbrir();
+            document.getElementById("input-cliente").value = "";
+            esconderErro("erro-modal");
+            document.getElementById("modal-nova-comanda").classList.remove("hidden");
+        });
+
+        document.getElementById("btn-fechar-modal").addEventListener("click", () => {
+            document.getElementById("modal-nova-comanda").classList.add("hidden");
+        });
+
+        document.getElementById("btn-abrir-comanda").addEventListener("click", async () => {
+            const cliente = document.getElementById("input-cliente").value.trim();
+            const btn = document.getElementById("btn-abrir-comanda");
+            btn.disabled = true;
+            btn.textContent = "Abrindo...";
+            esconderErro("erro-modal");
+
+            try {
+                const response = await apiFetch("/atendimentos/", {
+                    method: "POST",
+                    body: JSON.stringify({
+                        cliente_nome: cliente || null,
+                        servico_ids: Array.from(servicosSelecionados),
+                    }),
+                });
+
+                if (!response || !response.ok) {
+                    const erro = await response?.json().catch(() => ({}));
+                    throw new Error(erro?.detail || "Erro ao abrir comanda");
+                }
+
+                document.getElementById("modal-nova-comanda").classList.add("hidden");
+                await carregarComandas();
+            } catch (err) {
+                mostrarErro("erro-modal", err.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "Abrir Comanda";
+            }
+        });
+
+        // ===== ADICIONAR BEBIDA =====
+        function abrirModalBebida(comandaId) {
+            comandaAtualParaBebida = comandaId;
+            esconderErro("erro-bebida");
+            renderizarProdutosModal();
+            document.getElementById("modal-bebida").classList.remove("hidden");
+        }
+
+        function renderizarProdutosModal() {
+            const container = document.getElementById("lista-produtos");
+
+            if (produtosDisponiveis.length === 0) {
+                container.innerHTML = `<p class="text-neutral-500 text-sm">Nenhum produto cadastrado.</p>`;
+                return;
+            }
+
+            container.innerHTML = produtosDisponiveis.map(produto => {
+                const semEstoque = produto.estoque_atual <= 0;
+                return `
+                    <button onclick="adicionarBebida(${produto.id})"
+                        ${semEstoque ? "disabled" : ""}
+                        class="w-full p-3 bg-neutral-800 border border-neutral-700 hover:border-yellow-500 rounded-lg text-left transition flex justify-between items-center disabled:opacity-40 disabled:cursor-not-allowed">
+                        <div>
+                            <p class="font-semibold text-sm">${produto.nome}</p>
+                            <p class="text-xs ${semEstoque ? "text-red-400" : "text-neutral-500"}">
+                                ${semEstoque ? "SEM ESTOQUE" : `Estoque: ${produto.estoque_atual}`}
+                            </p>
+                        </div>
+                        <p class="text-yellow-500 font-bold">${formatarMoeda(produto.preco_venda)}</p>
+                    </button>
+                `;
+            }).join("");
+        }
+
+        async function adicionarBebida(produtoId) {
+            esconderErro("erro-bebida");
+
+            try {
+                const response = await apiFetch(`/atendimentos/${comandaAtualParaBebida}/produtos`, {
+                    method: "POST",
+                    body: JSON.stringify({ produto_id: produtoId, quantidade: 1 }),
+                });
+
+                if (!response || !response.ok) {
+                    const erro = await response?.json().catch(() => ({}));
+                    throw new Error(erro?.detail || "Erro ao adicionar bebida");
+                }
+
+                document.getElementById("modal-bebida").classList.add("hidden");
+                await Promise.all([carregarComandas(), carregarProdutos()]);
+            } catch (err) {
+                mostrarErro("erro-bebida", err.message);
+            }
+        }
+
+        document.getElementById("btn-fechar-bebida").addEventListener("click", () => {
+            document.getElementById("modal-bebida").classList.add("hidden");
+        });
+
+        // ===== FINALIZAR COMANDAA =====
+        function finalizarComanda(comandaId) {
+            // Por enquanto, redireciona para a tela de checkout (próximo passo)
+            window.location.href = `/frontend/checkout.html?id=${comandaId}`;
+        }
+
+        // ===== LOGOUT =====
+        document.getElementById("btn-sair").addEventListener("click", () => {
+            if (confirm("Deseja sair?")) {
+                limparSessao();
+                window.location.href = "/frontend/login.html";
+            }
+        });
+
+        // ===== INICIALIZAR =====
+        inicializar();
+    </script>
+
+</body>
+</html>

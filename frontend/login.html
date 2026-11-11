@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Barbearia Hermanos — Login</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-neutral-950 min-h-screen flex items-center justify-center p-4">
+
+    <div class="w-full max-w-sm">
+
+        <!-- Logo / Título -->
+        <div class="text-center mb-8">
+            <h1 class="text-3xl font-bold text-yellow-500">Hermanos</h1>
+            <p class="text-neutral-400 text-yellow-500 mt-1">Barber Studio</p>
+        </div>
+
+        <!-- Formulário -->
+        <form id="form-login" class="bg-neutral-900 p-6 rounded-2xl border border-neutral-800 space-y-4">
+
+            <div>
+                <label for="email" class="block text-sm text-neutral-300 mb-1">Email</label>
+                <input type="email" id="email" required autocomplete="email"
+                    class="w-full px-4 py-3 bg-neutral-800 text-white rounded-lg border border-neutral-700 focus:border-yellow-500 focus:outline-none"
+                    placeholder="seu@email.com">
+            </div>
+
+            <div>
+                <label for="senha" class="block text-sm text-neutral-300 mb-1">Senha</label>
+                <input type="password" id="senha" required autocomplete="current-password"
+                    class="w-full px-4 py-3 bg-neutral-800 text-white rounded-lg border border-neutral-700 focus:border-yellow-500 focus:outline-none"
+                    placeholder="••••••••">
+            </div>
+
+            <div id="erro" class="hidden bg-red-900/50 text-red-300 text-sm p-3 rounded-lg border border-red-800"></div>
+
+            <button type="submit" id="btn-login"
+                class="w-full py-3 bg-yellow-500 hover:bg-yellow-600 text-neutral-950 font-bold rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed">
+                Entrar
+            </button>
+
+        </form>
+
+        <!-- Link para API -->
+        <p class="text-center text-neutral-600 text-xs mt-4">
+            API: <span id="api-url-display" class="font-mono"></span>
+        </p>
+
+    </div>
+
+    <script src="api.js"></script>
+    <script>
+        // Mostra qual API está sendo usada (útil pra debugar)
+        document.getElementById("api-url-display").textContent = API_URL;
+
+        const form = document.getElementById("form-login");
+        const botao = document.getElementById("btn-login");
+        const erroBox = document.getElementById("erro");
+
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+
+            const email = document.getElementById("email").value.trim();
+            const senha = document.getElementById("senha").value;
+
+            botao.disabled = true;
+            botao.textContent = "Entrando...";
+            erroBox.classList.add("hidden");
+
+            try {
+                await fazerLogin(email, senha);
+                window.location.href = "/frontend/comandas.html";
+            } catch (err) {
+                erroBox.textContent = err.message || "Erro ao fazer login";
+                erroBox.classList.remove("hidden");
+            } finally {
+                botao.disabled = false;
+                botao.textContent = "Entrar";
+            }
+        });
+    </script>
+
+</body>
+</html>
