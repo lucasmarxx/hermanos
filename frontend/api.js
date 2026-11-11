@@ -50,3 +50,36 @@ async function fazerLogin(email, senha) {
     salvarUsuario({ email });
     return dados;
 }
+
+// ----------------- REQUISIÇÕES AUTENTICADAS --------------------
+async function apiFetch(caminho, opcoes = {}) {
+    const token = pegarToken();
+    if (!token) {
+        window.location.href = '/frontend/login.html';
+        return null;
+    }
+
+    const headers = {
+        'Content-Type': 'application/json',
+        ...(opcoes.headers || {}),
+        Authorization: `Bearer ${token}`
+    };
+
+    const response = await fetch(`${API_URL}${caminho}`, {...opcoes, headers});
+
+    // Se token expirar, voltar p login
+    if (response.status === 401) {
+        limparSessao();
+        window.location.href = '/frontend/login.html';
+        return null;
+    }
+    
+    return response
+}
+
+// ------------------ PROTEÇÃO DE ROTAS ---------------------
+function exigirLogin() {
+    if (!pegarToken()) {
+        window.location.href = '/frontend/login.html';
+    }
+}
