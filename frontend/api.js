@@ -1,0 +1,52 @@
+// Centraliza todas as chamadas à API.
+// Caso de URL mudar, trocar aqui
+
+const API_URL = localStorage.getItem('api_url') || 'http://localhost:8000';
+
+
+// --------------- TOKEN ----------------
+function salvarToken(access, refresh) {
+    localStorage.setItem('access_token', access);
+    if (refresh) localStorage.setItem('refresh_token', refresh);
+}
+
+function pegarToken() {
+    return localStorage.getItem('access_token');
+}
+
+function limparSessao() {
+    localStorage.removeItem('access_token');
+    localStorage.removeItem('refresh_token');
+    localStorage.removeItem('usuario');
+}
+
+function salvarUsuario(usuario) {
+    localStorage.setItem('usuario', JSON.stringify(usuario));
+}
+
+function pegarUsuario() {
+    const raw = localStorage.getItem('usuario');
+    return raw ? JSON.parse(raw) : null;
+}
+
+// ------------------ LOGIN ------------------
+
+async function fazerLogin(email, senha) {
+    const response = await fetch(`${API_URL}/autenticacao/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, senha }),
+    });
+
+    if (!response.ok) {
+        const erro = await response.json().catch(() => ({}));
+        throw new Error(erro.detail || 'Credenciais inválidas.');
+    }
+
+    const dados = await response.json();
+    salvarToken(dados.access_token, dados.refresh_token);
+
+    // ---------- GUARDA O EMAIL PARA EXIBIR 'olá, fulano' DEPOIS ------
+    salvarUsuario({ email });
+    return dados;
+}
