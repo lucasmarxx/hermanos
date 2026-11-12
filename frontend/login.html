@@ -70,7 +70,7 @@
 
             try {
                 await fazerLogin(email, senha);
-                window.location.href = "/frontend/comandas.html";
+                window.location.href = "/comandas.html";
             } catch (err) {
                 erroBox.textContent = err.message || "Erro ao fazer login";
                 erroBox.classList.remove("hidden");
