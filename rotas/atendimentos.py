@@ -20,6 +20,35 @@ from schemas.atendimento import (
     FinalizarAtendimentoSchema,
 )
 
+def montar_resposta_atendimento(atendimento) -> dict:
+    """Serializa um atendimento incluindo o nome de cada item."""
+    return {
+        "id": atendimento.id,
+        "barbeiro_id": atendimento.barbeiro_id,
+        "cliente_nome": atendimento.cliente_nome,
+        "data_criacao": atendimento.data_criacao,
+        "data_fechamento": atendimento.data_fechamento,
+        "status": atendimento.status,
+        "forma_pagamento": atendimento.forma_pagamento,
+        "total": atendimento.total,
+        "itens": [
+            {
+                "id": item.id,
+                "tipo": item.tipo,
+                "servico_id": item.servico_id,
+                "produto_id": item.produto_id,
+                "quantidade": item.quantidade,
+                "preco_unitario": item.preco_unitario,
+                "nome": (
+                    item.servico.nome if item.tipo == "SERVICO" and item.servico
+                    else item.produto.nome if item.tipo == "PRODUTO" and item.produto
+                    else None
+                ),
+            }
+            for item in atendimento.itens
+        ],
+    }
+
 roteador_atendimentos = APIRouter(prefix='/atendimentos', tags=['atendimentos'])
 
 @roteador_atendimentos.post('/', response_model=AtendimentoResponseSchema)
@@ -65,7 +94,7 @@ async def abrir_atendimento(
     session.commit()
     session.refresh(atendimento)
     
-    return atendimento
+    return montar_resposta_atendimento(atendimento)
 
 @roteador_atendimentos.post('/{id_atendimento}/produtos', response_model=AtendimentoResponseSchema)
 async def adicionar_produto(
@@ -125,7 +154,7 @@ async def adicionar_produto(
         session.rollback()
         raise HTTPException(500, 'Erro ao adicionar produto.')
 
-    return atendimento
+    return montar_resposta_atendimento(atendimento)
 
 @roteador_atendimentos.delete('/{id_atendimento}/itens/{id_item}', response_model=AtendimentoResponseSchema)
 async def remover_item(
@@ -178,7 +207,7 @@ async def remover_item(
         session.rollback()
         raise HTTPException(500, 'Erro ao remover item.')
 
-    return atendimento
+    return montar_resposta_atendimento(atendimento)
 
 @roteador_atendimentos.post('/{id_atendimento}/finalizar', response_model=AtendimentoResponseSchema)
 async def finalizar_atendimento(
@@ -226,7 +255,7 @@ async def finalizar_atendimento(
         session.rollback()
         raise HTTPException(500, 'Erro ao finalizar atendimento.')
 
-    return atendimento
+    return montar_resposta_atendimento(atendimento)
 
 @roteador_atendimentos.post('/{id_atendimento}/cancelar', response_model=AtendimentoResponseSchema)
 async def cancelar_atendimento(
@@ -267,7 +296,7 @@ async def cancelar_atendimento(
         session.rollback()
         raise HTTPException(500, 'Erro ao cancelar atendimento.')
 
-    return atendimento
+    return montar_resposta_atendimento(atendimento)
 
 @roteador_atendimentos.get('/abertos', response_model=list[AtendimentoResponseSchema])
 async def listar_abertos(
@@ -292,3 +321,18 @@ async def listar_meus_atendimentos(
         .order_by(Atendimento.data_criacao.desc())
         .all()
     )
+
+@roteador_atendimentos.get('/{id_atendimento}', response_model=AtendimentoResponseSchema)
+async def visualizar_atendimento(
+    id_atendimento: int,
+    session: Session = Depends(pegar_session),
+    usuario: Usuario = Depends(verificar_token),
+):
+    atendimento = session.query(Atendimento).filter(Atendimento.id == id_atendimento).first()
+
+    if not atendimento:
+        raise HTTPException(404, 'Atendimento não encontrado.')
+    if not usuario.admin and atendimento.barbeiro.id != usuario.id:
+        raise HTTPException(403, 'Você não tem permissão para ver essa comanda.')
+
+    return montar_resposta_atendimento(atendimento)

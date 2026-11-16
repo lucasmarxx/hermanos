@@ -1,5 +1,6 @@
 from datetime import datetime
 from decimal import Decimal
+from typing import Optional
 
 from pydantic import BaseModel, ConfigDict
 
@@ -19,23 +20,29 @@ class FinalizarAtendimentoSchema(BaseModel):
 class ItemAtendimentoResponseSchema(BaseModel):
     id: int
     tipo: str
-    servico_id: int | None
-    produto_id: int | None
+    servico_id: Optional[int]
+    produto_id: Optional[int]
     quantidade: int
     preco_unitario: Decimal
+    nome: Optional[str] = None   # ← NOVO: nome do serviço ou do produto
 
-    model_config = ConfigDict(from_attributes = True)
+    model_config = ConfigDict(from_attributes=True)
 
-class AtendimentoResponseSchema(BaseModel):
-    id: int
-    barbeiro_id: int
-    cliente_nome: str | None
-    data_criacao: datetime
-    data_fechamento: datetime | None
-    status: str
-    forma_pagamento: str | None
-    total: Decimal
-    itens: list[ItemAtendimentoResponseSchema] = []
+    @classmethod
+    def from_orm_with_nome(cls, item):
+        """Helper para preencher o nome a partir do relacionamento."""
+        nome = None
+        if item.tipo == "SERVICO" and item.servico:
+            nome = item.servico.nome
+        elif item.tipo == "PRODUTO" and item.produto:
+            nome = item.produto.nome
 
-    model_config = ConfigDict(from_attributes = True)
-
+        return cls(
+            id=item.id,
+            tipo=item.tipo,
+            servico_id=item.servico_id,
+            produto_id=item.produto_id,
+            quantidade=item.quantidade,
+            preco_unitario=item.preco_unitario,
+            nome=nome,
+        )
