@@ -178,7 +178,7 @@
                             <li class="flex justify-between">
                                 <span>
                                     ${item.tipo === "SERVICO" ? "✂️" : "🥤"}
-                                    ${item.tipo === "SERVICO" ? "Serviço" : "Produto"} 
+                                    ${item.nome || (item.tipo === "SERVICO" ? "Serviço" : "Produto")} 
                                     x${item.quantidade}
                                 </span>
                                 <span>${formatarMoeda(item.preco_unitario * item.quantidade)}</span>
