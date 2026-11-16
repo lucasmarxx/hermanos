@@ -17,7 +17,7 @@ class AdicionarProdutoSchema(BaseModel):
 class FinalizarAtendimentoSchema(BaseModel):
     forma_pagamento: str          # DNIHEIRO | PIX | DEBITO | CREDITO
 
-class ItemAtendimentoResponseSchema(BaseModel):
+class AtendimentoResponseSchema(BaseModel):
     id: int
     tipo: str
     servico_id: Optional[int]
