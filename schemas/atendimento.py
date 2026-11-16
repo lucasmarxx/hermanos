@@ -17,32 +17,26 @@ class AdicionarProdutoSchema(BaseModel):
 class FinalizarAtendimentoSchema(BaseModel):
     forma_pagamento: str          # DNIHEIRO | PIX | DEBITO | CREDITO
 
-class AtendimentoResponseSchema(BaseModel):
+class ItemAtendimentoResponseSchema(BaseModel):
     id: int
     tipo: str
-    servico_id: Optional[int]
-    produto_id: Optional[int]
+    servico_id: Optional[int] = None
+    produto_id: Optional[int] = None
     quantidade: int
     preco_unitario: Decimal
-    nome: Optional[str] = None   # ← NOVO: nome do serviço ou do produto
+    nome: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 
-    @classmethod
-    def from_orm_with_nome(cls, item):
-        """Helper para preencher o nome a partir do relacionamento."""
-        nome = None
-        if item.tipo == "SERVICO" and item.servico:
-            nome = item.servico.nome
-        elif item.tipo == "PRODUTO" and item.produto:
-            nome = item.produto.nome
+class AtendimentoResponseSchema(BaseModel):
+    id: int
+    barbeiro_id: int
+    cliente_nome: Optional[str] = None
+    data_criacao: datetime
+    data_fechamento: Optional[datetime] = None
+    status: str
+    forma_pagamento: Optional[str] = None
+    total: Decimal
+    itens: list[ItemAtendimentoResponseSchema] = []
 
-        return cls(
-            id=item.id,
-            tipo=item.tipo,
-            servico_id=item.servico_id,
-            produto_id=item.produto_id,
-            quantidade=item.quantidade,
-            preco_unitario=item.preco_unitario,
-            nome=nome,
-        )
+    model_config = ConfigDict(from_attributes=True)
