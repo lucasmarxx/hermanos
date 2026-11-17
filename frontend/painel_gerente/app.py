@@ -157,3 +157,91 @@ def tela_ranking():
         col3.metric('Atendimentos', item['qtd_atendimentos'])
         col4.metric('Faturado', f'R${item['total_faturado']:.2f}')
         st.divider()
+
+### TELA ALERTAS DE ESTOQUE
+
+def tela_estoque():
+    st.title('Alertas de Estoque')
+    st.caption('Produtos abaixo do estoque mínimo')
+
+    r = requests.get(
+        f'{API_URL}/produtos/alertas',
+        headers=headers_autenticados(),
+        timeout=10,
+    )
+    if r.status_code != 200:
+        st.error(f'Erro ao carregar estoque: {r.json().get('detail', r.status_code)}')
+        return
+
+    produtos = r.json()
+
+    if not produtos:
+        st.success('Nenhum produto em alerta. Estoque saudável.')
+        return
+
+    st.warning(f'⚠️ {len(produtos)} produto(s) precisam de reposição.')
+
+    for produto in produtos:
+        col1, col2, col3 = st.columns([3, 2, 2])
+        col1.markdown(f'**{produto['nome']}**')
+        col2.metric('Estoque atual', produto['estoque_atual'])
+        col3.metric('Mínimo', produto['estoque_minimo'])
+
+### TELA COMISSÕES
+
+def tela_comissoes():
+    st.title('Comissões')
+    st.caption('Pagamento de comissões por barbeiro')
+
+    #lista de barbeiros
+    r = requests.get(
+        f'{API_URL}/dashboard/ranking-barbeiros',
+        headers=headers_autenticados(),
+        timeout=10,
+    )
+
+    if r.status_code != 200:
+        st.error(f'Erro ao carregar barbeiros: {r.json().get('detail', r.status_code)}')
+        return
+
+    barbeiros = r.json()
+
+    if not barbeiros:
+        st.info('Nenhum barbeiro com atendimentos no mês.')
+        return
+
+    for barbeiro in barbeiros:
+        with st.expander(f'{barbeiro['barbeiro_nome']} - Faturado: R$ {barbeiro['total_faturado']:.2f}'):
+            r_com = requests.get(
+                f'{API_URL}/comissoes/barbeiro/{barbeiro['barbeiro_id']}',
+                headers=headers_autenticados(),
+                timeout=10,
+            )
+            if r_com.status_code != 200:
+                st.error(f'Erro ao carregar comissões: {r_com.json().get('detail', r_com.status_code)}')
+                continue
+
+            dados = r_com.json()
+            col1, col2, col3 = st.columns(3)
+            col1.metric('Pendente', f'R$ {dados['total_pendente']:.2f}')
+            col2.metric('Já Pago', f'R$ {dados['total_pago']:.2f}')
+            col3.metric('Percentual', f'{dados['percentual']}%')
+
+            if dados['total_pendente'] > 0:
+                if st.button(
+                    f'Pagar R$ {dados['total_pendente']:.2f} para {barbeiro['barbeiro_nome']}',
+                    key=f'pagar_{barbeiro['barbeiro_id']}',
+                ):
+                    r_pagar = requests.post(
+                        f'{API_URL}/comissoes/barbeiro/{barbeiro['barbeiro_id']}/pagar',
+                        headers=headers_autenticados(),
+                        timeout=10,
+                    )
+                    if r_pagar.status_code == 200:
+                        st.success(f'{r_pagar.json()['qtd_paga']} comissões pagas!')
+                        st.rerun()
+                    else:
+                        st.error(f'Erro ao pagar: {r_pagar.json().get('detail', r_pagar.status_code)}')
+            
+            else:
+                st.success('Todas as comissões já foram pagas.')
