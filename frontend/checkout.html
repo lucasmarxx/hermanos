@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Checkout — Barbearia Hermanos</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-neutral-950 min-h-screen text-white">
+
+    <!-- HEADER -->
+    <header class="bg-neutral-900 border-b border-neutral-800 p-4 flex justify-between items-center">
+        <button onclick="window.location.href='comandas.html'"
+            class="text-neutral-400 hover:text-white text-sm">← Voltar</button>
+        <h1 class="text-lg font-bold text-yellow-500">Finalizar Comanda</h1>
+        <div class="w-16"></div>
+    </header>
+
+    <main class="p-4 max-w-md mx-auto space-y-4">
+
+        <!-- Resumo da comanda -->
+        <div class="bg-neutral-900 border border-neutral-800 rounded-2xl p-4 space-y-3">
+            <div>
+                <p class="text-xs text-neutral-500 uppercase">Cliente</p>
+                <p id="cliente" class="font-bold">Carregando...</p>
+            </div>
+
+            <div>
+                <p class="text-xs text-neutral-500 uppercase mb-2">Itens</p>
+                <ul id="lista-itens" class="space-y-1 text-sm"></ul>
+            </div>
+
+            <div class="border-t border-neutral-800 pt-3 flex justify-between items-center">
+                <p class="text-neutral-400">Total</p>
+                <p id="total" class="text-2xl font-bold text-yellow-500">R$ 0,00</p>
+            </div>
+        </div>
+
+        <!-- Forma de pagamento -->
+        <div class="bg-neutral-900 border border-neutral-800 rounded-2xl p-4 space-y-3">
+            <p class="text-sm font-semibold text-neutral-300">Forma de pagamento</p>
+            <div class="grid grid-cols-2 gap-2">
+                <button onclick="escolherPagamento('DINHEIRO')" data-forma="DINHEIRO"
+                    class="pagamento-btn py-3 bg-neutral-800 border-2 border-neutral-700 rounded-lg font-semibold transition">
+                    💵 Dinheiro
+                </button>
+                <button onclick="escolherPagamento('PIX')" data-forma="PIX"
+                    class="pagamento-btn py-3 bg-neutral-800 border-2 border-neutral-700 rounded-lg font-semibold transition">
+                    📱 PIX
+                </button>
+                <button onclick="escolherPagamento('DEBITO')" data-forma="DEBITO"
+                    class="pagamento-btn py-3 bg-neutral-800 border-2 border-neutral-700 rounded-lg font-semibold transition">
+                    💳 Débito
+                </button>
+                <button onclick="escolherPagamento('CREDITO')" data-forma="CREDITO"
+                    class="pagamento-btn py-3 bg-neutral-800 border-2 border-neutral-700 rounded-lg font-semibold transition">
+                    💳 Crédito
+                </button>
+            </div>
+        </div>
+
+        <div id="erro" class="hidden bg-red-900/50 text-red-300 text-sm p-3 rounded-lg border border-red-800"></div>
+
+        <button id="btn-finalizar" disabled
+            class="w-full py-4 bg-yellow-500 hover:bg-yellow-600 text-neutral-950 font-bold rounded-xl transition disabled:opacity-50 disabled:cursor-not-allowed">
+            Finalizar e Receber
+        </button>
+    </main>
+
+    <script src="api.js"></script>
+    <script>
+        exigirLogin();
+
+        const params = new URLSearchParams(window.location.search);
+        const idAtendimento = params.get("id");
+        let formaPagamentoEscolhida = null;
+
+        if (!idAtendimento) {
+            alert("ID da comanda não informado.");
+            window.location.href = "comandas.html";
+        }
+
+        function formatarMoeda(valor) {
+            return Number(valor).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+        }
+
+        async function carregarComanda() {
+            const response = await apiFetch(`/atendimentos/${idAtendimento}`);
+            if (!response) return;
+
+            if (!response.ok) {
+                const erroBox = document.getElementById("erro");
+                erroBox.textContent = "Erro ao carregar comanda.";
+                erroBox.classList.remove("hidden");
+                return;
+            }
+
+            const comanda = await response.json();
+
+            document.getElementById("cliente").textContent = comanda.cliente_nome || "Cliente Avulso";
+            document.getElementById("total").textContent = formatarMoeda(comanda.total);
+
+            const lista = document.getElementById("lista-itens");
+            lista.innerHTML = comanda.itens.map(item => `
+                <li class="flex justify-between">
+                    <span>
+                        ${item.tipo === "SERVICO" ? "✂️" : "🥤"}
+                        ${item.nome || (item.tipo === "SERVICO" ? "Serviço" : "Produto")} x${item.quantidade}
+                    </span>
+                    <span>${formatarMoeda(item.preco_unitario * item.quantidade)}</span>
+                </li>
+            `).join("");
+        }
+
+        function escolherPagamento(forma) {
+            formaPagamentoEscolhida = forma;
+
+            document.querySelectorAll(".pagamento-btn").forEach(btn => {
+                if (btn.dataset.forma === forma) {
+                    btn.classList.add("border-yellow-500", "bg-yellow-500/10");
+                    btn.classList.remove("border-neutral-700");
+                } else {
+                    btn.classList.remove("border-yellow-500", "bg-yellow-500/10");
+                    btn.classList.add("border-neutral-700");
+                }
+            });
+
+            document.getElementById("btn-finalizar").disabled = false;
+        }
+
+        document.getElementById("btn-finalizar").addEventListener("click", async () => {
+            const btn = document.getElementById("btn-finalizar");
+            btn.disabled = true;
+            btn.textContent = "Finalizando...";
+
+            try {
+                const response = await apiFetch(`/atendimentos/${idAtendimento}/finalizar`, {
+                    method: "POST",
+                    body: JSON.stringify({ forma_pagamento: formaPagamentoEscolhida }),
+                });
+
+                if (!response || !response.ok) {
+                    const erro = await response?.json().catch(() => ({}));
+                    throw new Error(erro?.detail || "Erro ao finalizar");
+                }
+
+                window.location.href = "comandas.html";
+            } catch (err) {
+                const erroBox = document.getElementById("erro");
+                erroBox.textContent = err.message;
+                erroBox.classList.remove("hidden");
+                btn.disabled = false;
+                btn.textContent = "Finalizar e Receber";
+            }
+        });
+
+        carregarComanda();
+    </script>
+
+</body>
+</html>
