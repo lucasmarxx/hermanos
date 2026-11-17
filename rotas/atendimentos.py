@@ -204,21 +204,25 @@ async def remover_item(
         raise HTTPException(404, 'Item não encontrado nessa comanda.')
 
     try:
-        # SE FOR PRODUTO, DEVOLVE AO ESTOQUE
+        # SE FOR PRODUTO, DEVOLVE 1 unidado AO ESTOQUE (independente da qtd)
         if item.tipo == 'PRODUTO':
             produto = session.query(Produto).filter(Produto.id == item.produto_id).first()
-            produto.estoque_atual += item.quantidade
+            produto.estoque_atual += 1  ##### devolve 1 unidade, não tudo
             mov = MovimentoEstoque(
                 produto_id = produto.id,
                 tipo = 'ENTRADA',
-                quantidade = item.quantidade,
-                motivo = 'CANCELAMENTO',
+                quantidade=1,
+                motivo='CANCELAMENTO',
                 usuario_id = usuario.id,
             )
 
             session.add(mov)
 
-        session.delete(item)
+        if item.quantidade > 1:
+            item.quantidade -= 1
+        else: 
+            session.delete(item)
+            
         session.flush()
         atendimento.recalcular_total()
 
