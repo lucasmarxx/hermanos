@@ -133,16 +133,38 @@ async def adicionar_produto(
 
         session.add(mov)
 
-        ### CRIA O ITEM NA COMANDA
-        item = ItemAtendimento(
-            atendimento_id = atendimento.id,
-            tipo = 'PRODUTO',
-            produto_id = produto.id,
-            quantidade = schema.quantidade,
-            preco_unitario = produto.preco_venda,
+        item_existente = (
+            session.query(ItemAtendimento)
+            .filter(
+                ItemAtendimento.atendimento_id == atendimento.id,
+                ItemAtendimento.tipo == 'PRODUTO',
+                ItemAtendimento.produto_id == produto.id,
+                ItemAtendimento.preco_unitario == produto.preco_venda,
+            ).first()
         )
 
-        session.add(item)
+        if item_existente:
+            item_existente.quantidade += schema.quantidade
+        else:
+            item = ItemAtendimento(
+                atendimento_id = atendimento.id,
+                tipo = 'PRODUTO',
+                produto_id = produto.id,
+                quantidade = schema.quantidade,
+                preco_unitario = produto.preco_venda
+            )
+            session.add(item)
+
+        # ### CRIA O ITEM NA COMANDA
+        # item = ItemAtendimento(
+        #     atendimento_id = atendimento.id,
+        #     tipo = 'PRODUTO',
+        #     produto_id = produto.id,
+        #     quantidade = schema.quantidade,
+        #     preco_unitario = produto.preco_venda,
+        # )
+
+        # session.add(item)
 
         ### ATUALIZA O TOTAL
         session.flush()  ## ATUALIZA O RELACIONAMENTO ITENS DO ATENDIMENTO

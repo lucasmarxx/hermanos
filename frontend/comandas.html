@@ -145,24 +145,24 @@
             comandasAbertas = await response.json();
             renderizarComandas();
         }
-        function agruparItens(itens) {
-            const mapa = new Map();
+//         function agruparItens(itens) {
+//             const mapa = new Map();
 
-            for (const item of itens) {
-                // Chave única: tipo + id do serviço/produto + preço (snapshot)
-                const chave = `${item.tipo}-${item.servico_id || item.produto_id}-${item.preco_unitario}`;
+//             for (const item of itens) {
+//                 // Chave única: tipo + id do serviço/produto + preço (snapshot)
+//                 const chave = `${item.tipo}-${item.servico_id || item.produto_id}-${item.preco_unitario}`;
 
-                if (mapa.has(chave)) {
-                    // Já existe: só soma a quantidade
-                    mapa.get(chave).quantidade += item.quantidade;
-                } else {
-                    // Não existe: cria uma cópia do item
-                    mapa.set(chave, { ...item });
-                }
-    }
+//                 if (mapa.has(chave)) {
+//                     // Já existe: só soma a quantidade
+//                     mapa.get(chave).quantidade += item.quantidade;
+//                 } else {
+//                     // Não existe: cria uma cópia do item
+//                     mapa.set(chave, { ...item });
+//                 }
+//     }
 
-    return Array.from(mapa.values());
-}
+//     return Array.from(mapa.values());
+// }
         function renderizarComandas() {
             const container = document.getElementById("lista-comandas");
 
@@ -191,7 +191,7 @@
                     </div>
 
                     <ul class="text-sm text-neutral-300 space-y-1">
-                        ${agruparItens(comanda.itens).map(item => `
+                        ${comanda.itens.map(item => `
                             <li class="flex justify-between">
                                 <span>
                                     ${item.tipo === "SERVICO" ? "✂️" : "🥤"}
