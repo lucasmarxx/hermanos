@@ -69,7 +69,7 @@ async def resumo_geral(
     return {
         'faturamento_hoje': float(fat_dia),
         'faturamento_mes': float(fat_mes),
-        'atendimento_hoje': qtd_hoje,
+        'atendimentos_hoje': qtd_hoje,
         'produtos_em_alerta': alertas,
         'comandas_abertas': abertos,
     }

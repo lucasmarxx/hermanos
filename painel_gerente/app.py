@@ -77,7 +77,7 @@ def tela_login():
 ### TELA: RESUMO DO DIA
 
 def tela_resumo():
-    st.title('Resumo do dia')
+    st.title('📊 Resumo do dia')
     st.caption(f'Data: {date.today().strftime('%d/%m/%Y')}')
 
     ### DASHBOARD RESUMO
@@ -128,7 +128,7 @@ def tela_resumo():
 ### TELA RANKING DE BARBEIROS
 
 def tela_ranking():
-    st.title('Ranking de Barbeiros')
+    st.title('🏆 Ranking de Barbeiros')
     st.caption('Faturamento do mês atual')
 
     r = requests.get(
@@ -161,7 +161,7 @@ def tela_ranking():
 ### TELA ALERTAS DE ESTOQUE
 
 def tela_estoque():
-    st.title('Alertas de Estoque')
+    st.title('📦 Alertas de Estoque')
     st.caption('Produtos abaixo do estoque mínimo')
 
     r = requests.get(
@@ -190,7 +190,7 @@ def tela_estoque():
 ### TELA COMISSÕES
 
 def tela_comissoes():
-    st.title('Comissões')
+    st.title('💰 Comissões')
     st.caption('Pagamento de comissões por barbeiro')
 
     #lista de barbeiros
