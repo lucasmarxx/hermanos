@@ -245,3 +245,34 @@ def tela_comissoes():
             
             else:
                 st.success('Todas as comissões já foram pagas.')
+
+
+### NAVEGAÇÃO
+
+if not st.session_state.token:
+    tela_login()
+else:
+    with st.sidebar:
+        st.title('Hermanos')
+        st.caption(f'{st.session_state.usuario}')
+        st.divider()
+
+        pagina = st.radio(
+            'Navegação',
+            ['📊 Resumo do Dia', '🏆 Ranking', '📦 Estoque', '💰 Comissões'],
+            label_visibility='collapsed',
+        )
+
+        st.divider()
+        if st.button('Sair', use_container_width=True):
+            fazer_logout()
+            st.rerun()
+
+    if pagina == '📊 Resumo do Dia':
+        tela_resumo()
+    elif pagina == '🏆 Ranking':
+        tela_ranking()
+    elif pagina == '📦 Estoque':
+        tela_estoque()
+    elif pagina == '💰 Comissões':
+        tela_comissoes()
