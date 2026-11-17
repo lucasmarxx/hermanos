@@ -427,7 +427,7 @@
             }
         }
                 async function cancelarComanda(comandaId) {
-            if (!confirm("⚠️ Cancelar a comanda inteira?\n\nTodos os itens serão removidos e o estoque será devolvido.\n\nEssa ação não pode ser desfeita.")) return;
+            if (!confirm("⚠️ Cancelar a comanda inteira?\n\nTodos os itens serão removidos e o estoque será devolvido.\n\nEssa ação não pode ser desfeita!")) return;
 
             try {
                 const response = await apiFetch(`/atendimentos/${comandaId}/cancelar`, {
