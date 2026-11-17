@@ -197,8 +197,13 @@
                                     ${item.tipo === "SERVICO" ? "✂️" : "🥤"}
                                     ${item.nome || (item.tipo === "SERVICO" ? "Serviço" : "Produto")} 
                                     x${item.quantidade}
-                                </span>
-                                <span>${formatarMoeda(item.preco_unitario * item.quantidade)}</span>
+                            </span>
+                            <span>${formatarMoeda(item.preco_unitario * item.quantidade)}</span>
+                            <button onclick="removerItem(${comanda.id}, ${item.id})"
+                                class="text-neutral-500 hover:text-red-400 transition text-sm"
+                                title="Remover 1 unidade">
+                                🗑️
+                                </button>
                             </li>
                         `).join("")}
                     </ul>
@@ -211,6 +216,10 @@
                         <button onclick="finalizarComanda(${comanda.id})"
                             class="py-2 bg-yellow-500 hover:bg-yellow-600 text-neutral-950 text-sm font-bold rounded-lg transition">
                             ✓ Finalizar
+                        </button>
+                        <button onclick="cancelarComanda(${comanda.id})"
+                            class="py-2 bg-red-900/50 hover:bg-red-900 text-red-300 text-sm font-semibold rounded-lg transition border border-red-800">
+                            ✕ Cancelar
                         </button>
                     </div>
                 </div>
@@ -398,7 +407,44 @@
                 window.location.href = "/login.html";
             }
         });
+            async function removerItem(comandaId, itemId) {
+        if (!confirm("Remover 1 unidade deste item?")) return;
 
+        try {
+            const response = await apiFetch(`/atendimentos/${comandaId}/itens/${itemId}`, {
+                    method: "DELETE",
+                });
+
+                if (!response || !response.ok) {
+                    const erro = await response?.json().catch(() => ({}));
+                    throw new Error(erro?.detail || "Erro ao remover item");
+                }
+
+                // Recarrega a lista de comandas e de produtos (estoque mudou)
+                await Promise.all([carregarComandas(), carregarProdutos()]);
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+                async function cancelarComanda(comandaId) {
+            if (!confirm("⚠️ Cancelar a comanda inteira?\n\nTodos os itens serão removidos e o estoque será devolvido.\n\nEssa ação não pode ser desfeita.")) return;
+
+            try {
+                const response = await apiFetch(`/atendimentos/${comandaId}/cancelar`, {
+                    method: "POST",
+                });
+
+                if (!response || !response.ok) {
+                    const erro = await response?.json().catch(() => ({}));
+                    throw new Error(erro?.detail || "Erro ao cancelar comanda");
+                }
+
+                // Recarrega as comandas e os produtos (estoque voltou)
+                await Promise.all([carregarComandas(), carregarProdutos()]);
+            } catch (err) {
+                alert(err.message);
+            }
+        }
         // ===== INICIALIZAR =====
         inicializar();
     </script>
