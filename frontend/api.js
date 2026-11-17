@@ -1,7 +1,7 @@
 // Centraliza todas as chamadas à API.
 // Caso de URL mudar, trocar aqui
 
-const API_URL = localStorage.getItem('api_url') || 'http://localhost:8000';
+const API_URL = localStorage.getItem('api_url') || 'https://web-production-a02dfb55.up.railway.app';
 
 
 // --------------- TOKEN ----------------
