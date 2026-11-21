@@ -10,6 +10,9 @@ class LoginSchema(BaseModel):
     email: EmailStr
     senha: str
 
+class MensagemResponseSchema(BaseModel):
+    mensagem: str
+
 class UsuarioResponseSchema(BaseModel):
     id: int
     nome: str

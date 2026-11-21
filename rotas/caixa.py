@@ -1,17 +1,17 @@
-from datetime import UTC, date, datetime
-
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import func
 from sqlalchemy.orm import Session
+from sqlalchemy import func
+from datetime import datetime, date, timezone
+from typing import Optional
 
-from dependencies import pegar_session, verificar_admin
-from models import Atendimento, Comissao, Usuario
+from dependencies import pegar_session, verificar_token, verificar_admin
+from models import Atendimento, Comissao, Usuario, Produto
 
 roteador_caixa = APIRouter(prefix='/caixa', tags = ['caixa'])
 
 @roteador_caixa.get('/dia')
 async def caixa_do_dia(
-    data: str | None = None, # FORMATO 'YYY--MM--DD'
+    data: Optional[str] = None, # FORMATO 'YYY--MM--DD'
     session: Session = Depends(pegar_session),
     usuario: Usuario = Depends(verificar_admin),
 ):
@@ -23,8 +23,8 @@ async def caixa_do_dia(
     else:
         data_alvo = date.today()
 
-    inicio = datetime.combine(data_alvo, datetime.min.time()).replace(tzinfo=UTC)
-    fim = datetime.combine(data_alvo, datetime.max.time()).replace(tzinfo=UTC)
+    inicio = datetime.combine(data_alvo, datetime.min.time()).replace(tzinfo=timezone.utc)
+    fim = datetime.combine(data_alvo, datetime.max.time()).replace(tzinfo=timezone.utc)
 
     atendimentos = (
         session.query(Atendimento)
@@ -79,8 +79,8 @@ async def caixa_por_periodo(
     if data_inicio > data_fim:
         raise HTTPException(400, 'Data inicial deve ser anterior à final.')
 
-    inicio_dt = datetime.combine(data_inicio, datetime.min.time()).replace(tzinfo=UTC)
-    fim_dt = datetime.combine(data_fim, datetime.max.time()).replace(tzinfo=UTC)
+    inicio_dt = datetime.combine(data_inicio, datetime.min.time()).replace(tzinfo=timezone.utc)
+    fim_dt = datetime.combine(data_fim, datetime.max.time()).replace(tzinfo=timezone.utc)
 
     atendimentos = (
         session.query(Atendimento)

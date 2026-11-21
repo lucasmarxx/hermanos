@@ -1,24 +1,24 @@
-from datetime import UTC, datetime, timedelta
-
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.security import OAuth2PasswordRequestForm
-from jose import jwt
 from sqlalchemy.orm import Session
+from jose import jwt
+from datetime import datetime, timedelta, timezone
+from fastapi.security import OAuth2PasswordRequestForm
 
-from config import (
-    ACCESS_TOKEN_EXPIRE_MINUTES,
-    ALGORITHM,
-    REFRESH_TOKEN_EXPIRE_DAYS,
-    SECRET_KEY,
-)
-from dependencies import bcrypt_context, pegar_session, verificar_token
+from dependencies import pegar_session, bcrypt_context, verificar_token
 from models import Usuario
-from schemas.usuario import LoginSchema, UsuarioSchema
+from schemas.usuario import UsuarioSchema, LoginSchema, MensagemResponseSchema
+from config import (
+    SECRET_KEY,
+    ALGORITHM,
+    ACCESS_TOKEN_EXPIRE_MINUTES, 
+    REFRESH_TOKEN_EXPIRE_DAYS
+)
+
 
 roteador_autenticacao = APIRouter(prefix='/autenticacao', tags=['autenticacao'])
 
 def criar_token(id_usuario: int, duracao: timedelta):
-    agora = datetime.now(UTC)
+    agora = datetime.now(timezone.utc)
     payload = {'sub': str(id_usuario), 'exp': int((agora + duracao).timestamp())}
 
     return jwt.encode(payload, SECRET_KEY, ALGORITHM)
@@ -33,7 +33,7 @@ def autenticar_usuario(email: str, senha: str, session: Session):
 
     return usuario
 
-@roteador_autenticacao.post('/criar_conta')
+@roteador_autenticacao.post('/criar_conta', response_model=MensagemResponseSchema)
 async def criar_conta(usuario_schema: UsuarioSchema, session: Session = Depends(pegar_session)):
     existente = session.query(Usuario).filter(Usuario.email == usuario_schema.email).first()
     if existente:
