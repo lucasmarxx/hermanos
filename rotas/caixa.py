@@ -115,3 +115,42 @@ async def caixa_por_periodo(
         'total_comissoes': float(comissoes),
         'lucro_loja': total - float(comissoes),
     }
+
+@roteador_caixa.get('/grafico')
+async def grafico_faturamento(
+    inicio: str,    #### YYYY-MM-DD
+    fim: str,       #### YYYY-MM-DD
+    session: Session = Depends(pegar_session),
+    usuario: Usuario = Depends(verificar_admin),
+):
+    try:
+        data_inicio = datetime.strptime(inicio, '%Y-%m-%d').date()
+        data_fim = datetime.strptime(fim, '%Y-%m-%d').date()
+    except ValueError:
+        raise HTTPException(400, 'Datas inválidas. Use YYYY-MM-DD.')
+
+    if data_inicio > data_fim:
+        raise HTTPException(400, 'Data inicial deve ser anterior à data final.')
+
+    inicio_dt = datetime.combine(data_inicio, datetime.min.time()).replace(tzinfo=timezone.utc)
+    fim_dt = datetime.combine(data_fim, datetime.max.time()).replace(tzinfo=timezone.utc)
+
+    ### Agrupamento de faturamento por dia
+    resultados = (
+        session.query(
+            func.date(Atendimento.data_fechamento).label('dia'),
+            func.sum(Atendimento.total).label('total')
+        )
+        .filter(
+            Atendimento.status == 'FINALIZADO',
+            Atendimento.data_fechamento >= inicio_dt,
+            Atendimento.data_fechamento <= fim_dt,
+        )
+        .group_by(func.date(Atendimento.data_fechamento))
+        .all()
+    )
+
+    return [
+        {'data': str(r.dia), 'total': float(r.total)}
+        for r in resultados
+    ]
