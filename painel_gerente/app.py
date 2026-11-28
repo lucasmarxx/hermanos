@@ -1,7 +1,7 @@
 import streamlit as st
 import requests
 
-from datetime import datetime, date
+import datetime
 
 ### CONFIG
 
@@ -77,54 +77,75 @@ def tela_login():
 ### TELA: RESUMO DO DIA
 
 def tela_resumo():
-    st.title('📊 Resumo do dia')
-    st.caption(f'Data: {date.today().strftime('%d/%m/%Y')}')
+    st.title("📊 Resumo Financeiro")
 
-    ### DASHBOARD RESUMO
-    r = requests.get(f'{API_URL}/dashboard/resumo', headers=headers_autenticados(), timeout=10)
-
-    if r.status_code != 200:
-        st.error(f'Erro ao carregar resumo: {r.json().get('detail', r.status_code)}')
-        return
-
-    dados = r.json()
-
-    col1, col2, col3, col4 = st.columns(4)
-
-    col1.metric('Faturamento Hoje', f'R$ {dados['faturamento_hoje']:.2f}')
-    col2.metric('Faturamento Mês', f'R$ {dados['faturamento_mes']:.2f}')
-    col3.metric('Atendimentos Hoje', dados['atendimentos_hoje'])
-    col4.metric('Comandas Abertas', dados['comandas_abertas'])
-
-    st.divider()
-
-    ## CAIXA DO DIA
-
-    st.subheader('Caixa do Dia')
-    r = requests.get(f'{API_URL}/caixa/dia', headers=headers_autenticados(), timeout=10)
-    if r.status_code != 200:
-        st.error(f'Erro ao carregar caixa: {r.json().get('detail', r.status_code)}')
-        return
-
-    caixa = r.json()
-
+    # Calendário de período
     col1, col2 = st.columns(2)
     with col1:
-        st.metric('Total Recebido', f'R$ {caixa['total_recebido']:.2f}')
-        st.metric('Comissões a pagar', f'R$ {caixa['total_comissoes']:.2f}')
-
+        inicio = st.date_input('Data Inicial', datetime.date.today() - datetime.timedelta(days=7))
     with col2:
-        st.metric('Lucro da Loja', f'R$ {caixa['lucro_loja']:.2f}')
-        st.metric('Atendimentos Finalizados', caixa['qtd_atendimentos'])
+        fim = st.date_input('Data Final', datetime.date.today())
 
-    st.subheader('Por Forma de Pagamento')
-    formas = caixa.get('por_forma_pagamento', {})
+    if inicio > fim:
+        st.error('A data inicial deve ser anterior à final.')
+        return
 
-    if formas:
-        cols = st.columns(len(formas))
-        for col, (forma, valor) in zip(cols, formas.items()):
-            col.metric(forma.capitalize(), f'R$ {valor:.2f}')
+    inicio_str = inicio.strftime('%Y-%m-%d')
+    fim_str = fim.strftime('%Y-%m-%d')
 
+    # Buscar dados do período
+
+    r_periodo = requests.get(f'{API_URL}/caixa/periodo?inicio={inicio_str}&fim={fim_str}', headers=headers_autenticados(), timeout=10)
+
+    if r_periodo.status_code == 200:
+        caixa = r_periodo.json()
+
+        # Cards do período
+        col1, col2, col3 = st.columns(3)
+        col1.metric('Total Recebido', f'R$ {caixa['total_recebido']:.2f}')
+        col2.metric('Comissões a pagar', f'R$ {caixa['total_comissoes']:.2f}')
+        col3.metric('Lucro da Loja', f'R$ {caixa['lucro_loja']:.2f}')
+
+        # Gráfico faturamento
+        r_grafico = requests.get(f'{API_URL}/caixa/grafico?inicio={inicio_str}%fim={fim_str}', headers=headers_autenticados(), timeout=10)
+        
+        if r_grafico.status_code == 200:
+            dados_grafico = r_grafico.json()
+            if dados_grafico:
+                st.subheader("📈 Faturamento por Dia")
+                # Transforma a lista em um dicionário {data: total} para o streamlit plotar
+                
+                dict_grafico = {item['data']: item['total'] for item in dados_grafico}
+                st.bar_chart(dict_grafico)
+            else:
+                st.info('Nenhum faturamento no período selecionado.')
+
+        # Formas de pagamento 
+        st.subheader('Por Forma de Pagamento')
+        formas = caixa.get('por_forma_pagamento', {})
+        if formas:
+            st.table([{'Forma': k.capitalize(), 'Valor': f'R$ {v:.2f}'} for k, v in formas.items()])
+        
+        else:
+            st.error('Erro ao carregar dados do período.')
+
+        # Estoque completo ---- abaixo do resumo
+
+        st.divider()
+        st.subheader('📦 Estoque Atual (Todos os Produtos)')
+        r_estoque = requests.get(f'{API_URL}/produtos/', headers=headers_autenticados(), timeout=10)
+        
+        if r_estoque.status_code == 200:
+            produtos = r_estoque.json()
+            if produtos:
+                # Cria a tabela visual
+                st.dataframe(
+                    [{'Produto': p['nome'], 'Estoque': p['estoque_atual'], 'Mínimo': p['estoque_minimo'], 'Preço Venda': f"R$ {float(p['preco_venda']):.2f}"} for p in produtos],
+                    use_container_width=True
+                )
+
+            else:
+                st.info('Nenhum produto cadastrado.')
 ### TELA RANKING DE BARBEIROS
 
 def tela_ranking():
@@ -259,7 +280,7 @@ else:
 
         pagina = st.radio(
             'Navegação',
-            ['📊 Resumo do Dia', '🏆 Ranking', '📦 Estoque', '💰 Comissões'],
+            ['📊 Resumo Financeiro', '🏆 Ranking', '📦 Estoque', '💰 Comissões'],
             label_visibility='collapsed',
         )
 
@@ -268,7 +289,7 @@ else:
             fazer_logout()
             st.rerun()
 
-    if pagina == '📊 Resumo do Dia':
+    if pagina == '📊 Resumo Financeiro':
         tela_resumo()
     elif pagina == '🏆 Ranking':
         tela_ranking()
