@@ -29,6 +29,11 @@
             + Nova Comanda
         </button>
 
+         <button id="btn-venda-avulsa"
+        class="w-full py-3 bg-neutral-800 hover:bg-neutral-700 text-white font-bold rounded-xl transition text-sm border border-neutral-700">
+        + Lançamento Avulso / Desconto
+        </button>
+
         <!-- Título da lista -->
         <h2 class="text-sm font-semibold text-neutral-400 uppercase tracking-wide">
             Comandas em andamento
@@ -332,6 +337,45 @@
             } finally {
                 btn.disabled = false;
                 btn.textContent = "Abrir Comanda";
+            }
+        });
+            document.getElementById("btn-venda-avulsa").addEventListener("click", async () => {
+        const valorStr = prompt("Digite o valor total da venda (ex: 15.00):");
+        if (!valorStr) return;
+        const valor = parseFloat(valorStr.replace(',', '.'));
+    
+        if (isNaN(valor) || valor <= 0) {
+            alert("Valor inválido.");
+            return;
+        }
+        
+        const pagamento = prompt("Forma de pagamento (DINHEIRO, PIX, DEBITO, CREDITO):", "DINHEIRO").toUpperCase();
+        if (!["DINHEIRO", "PIX", "DEBITO", "CREDITO"].includes(pagamento)) {
+            alert("Forma de pagamento inválida.");
+            return;
+        }
+        
+        const obs = prompt("Observação (opcional):", "Desconto especial");
+
+        try {
+            const response = await apiFetch("/atendimentos/avulsa", {
+                method: "POST",
+                body: JSON.stringify({
+                    valor: valor,
+                    forma_pagamento: pagamento,
+                    observacao: obs
+                }),
+            });
+
+            if (response && response.ok) {
+                alert("Venda avulsa registrada com sucesso!");
+                await carregarComandas(); // Atualiza a tela
+                } else {
+                    const erro = await response.json();
+                    alert("Erro: " + erro.detail);
+                }
+            } catch (err) {
+                alert("Erro de conexão.");
             }
         });
 
