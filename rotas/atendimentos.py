@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
@@ -18,6 +18,7 @@ from schemas.atendimento import (
     AdicionarProdutoSchema,
     AtendimentoResponseSchema,
     FinalizarAtendimentoSchema,
+    VendaAvulsaSchema
 )
 
 def montar_resposta_atendimento(atendimento) -> dict:
@@ -362,5 +363,43 @@ async def visualizar_atendimento(
         raise HTTPException(404, 'Atendimento não encontrado.')
     if not usuario.admin and atendimento.barbeiro.id != usuario.id:
         raise HTTPException(403, 'Você não tem permissão para ver essa comanda.')
+
+    return montar_resposta_atendimento(atendimento)
+
+@roteador_atendimentos.post('/avulsa', response_model=AtendimentoResponseSchema)
+async def criar_venda_avulsa(
+    schema: VendaAvulsaSchema,
+    session: Session = Depends(pegar_session),
+    usuario: Usuario = Depends(verificar_token),
+):
+    if schema.valor <= 0:
+        raise HTTPException(400, 'O valor deve ser maior que zero.')
+
+    atendimento = Atendimento(
+        barbeiro_id = usuario.id,
+        status = 'FINALIZADO',
+        forma_pagamento = schema.forma_pagamento,
+        total = schema.valor,
+        data_fechamento = datetime.now(timezone.utc),
+        observacao = schema.observacao
+    )
+
+    session.add(atendimento)
+    session.flush()
+
+    barbeiro = session.query(Usuario).filter(Usuario.id == usuario.id).first()
+    percentual = barbeiro.percentual_comissao or 50.00
+    valor_comissao = (schema.valor * percentual) / 100
+
+    comissao = Comissao(
+        atendimento_id = atendimento.id,
+        barbeiro_id = barbeiro.id,
+        valor = valor_comissao,
+        percentual = percentual,
+    )
+
+    session.add(comissao)
+    session.commit()
+    session.refresh(atendimento)
 
     return montar_resposta_atendimento(atendimento)
