@@ -38,5 +38,11 @@ class AtendimentoResponseSchema(BaseModel):
     forma_pagamento: Optional[str] = None
     total: Decimal
     itens: list[ItemAtendimentoResponseSchema] = []
+    observacao: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+class VendaAvulsaSchema(BaseModel):
+    valor: Decimal
+    forma_pagamento: str
+    observacao: Optional[str] = None

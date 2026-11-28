@@ -25,6 +25,7 @@ class Atendimento(Base):
     status = Column(String, default='ABERTO', nullable=False)  # ABERTO | FINALIZADO | CANCELADO
     forma_pagamento = Column(String, nullable=True)            # DINHEIRO | PIX | DEBITO | CREDITO
     total = Column(Numeric(10, 2), default=0, nullable=False)
+    observacao = Column(String, nullable=True)
 
     barbeiro = relationship('Usuario')
     itens = relationship(
