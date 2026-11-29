@@ -77,7 +77,7 @@ def tela_login():
 ### TELA: RESUMO DO DIA
 
 def tela_resumo():
-    st.title("📊 Resumo Financeiro")
+    st.title("Resumo Financeiro")
 
     # Calendário de período
     col1, col2 = st.columns(2)
@@ -149,7 +149,7 @@ def tela_resumo():
 ### TELA RANKING DE BARBEIROS
 
 def tela_ranking():
-    st.title('🏆 Ranking de Barbeiros')
+    st.title('Ranking de Barbeiros')
     st.caption('Faturamento do mês atual')
 
     r = requests.get(
@@ -211,7 +211,7 @@ def tela_estoque():
 ### TELA COMISSÕES
 
 def tela_comissoes():
-    st.title('💰 Comissões')
+    st.title('Comissões')
     st.caption('Pagamento de comissões por barbeiro')
 
     #lista de barbeiros
@@ -280,7 +280,7 @@ else:
 
         pagina = st.radio(
             'Navegação',
-            ['📊 Resumo Financeiro', '🏆 Ranking', '📦 Estoque', '💰 Comissões'],
+            ['Resumo Financeiro', 'Ranking', 'Estoque', 'Comissões'],
             label_visibility='collapsed',
         )
 
@@ -289,11 +289,11 @@ else:
             fazer_logout()
             st.rerun()
 
-    if pagina == '📊 Resumo Financeiro':
+    if pagina == 'Resumo Financeiro':
         tela_resumo()
-    elif pagina == '🏆 Ranking':
+    elif pagina == 'Ranking':
         tela_ranking()
-    elif pagina == '📦 Estoque':
+    elif pagina == 'Estoque':
         tela_estoque()
-    elif pagina == '💰 Comissões':
+    elif pagina == 'Comissões':
         tela_comissoes()
