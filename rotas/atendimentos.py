@@ -21,7 +21,9 @@ from schemas.atendimento import (
     AtendimentoResponseSchema,
     FinalizarAtendimentoSchema,
     VendaAvulsaSchema,
-    RetroativoSchema
+    RetroativoSchema,
+    ItemRetroSchema,
+    RetroativoCompostoSchema
 )
 
 def montar_resposta_atendimento(atendimento) -> dict:
@@ -419,76 +421,123 @@ async def historico_atendimentos(
     atendimentos = query.order_by(Atendimento.data_fechamento.desc()).all()
     return [montar_resposta_atendimento(a) for a in atendimentos]
 
-@roteador_atendimentos.post('/retroativo', response_model=AtendimentoResponseSchema)
-async def criar_atendimento_retroativo(
-    schema: RetroativoSchema,
+@roteador_atendimentos.post('/retroativo-composto', response_model=AtendimentoResponseSchema)
+async def criar_atendimento_retroativo_composto(
+    schema: RetroativoCompostoSchema,
     session: Session = Depends(pegar_session),
     usuario: Usuario = Depends(verificar_token),
 ):
+    ## Validação de data
     try:
         data_lancamento = datetime.strptime(schema.data_hora, '%d/%m/%Y %H:%M')
         fuso_brasilia = zoneinfo.ZoneInfo('America/Sao_Paulo')
         data_lancamento = data_lancamento.replace(tzinfo=fuso_brasilia).astimezone(timezone.utc)
     except ValueError:
-        raise HTTPException(400, 'Data inválida. Use o formato YYYY-MM-DD HH:MM.')
+        raise HTTPException(400, 'Data inválida. Use o formato DD/MM/YYYY.')
 
     agora = datetime.now(timezone.utc)
 
     if data_lancamento > agora:
         raise HTTPException(400, 'A data não pode ser no futuro.')
-
-    if data_lancamento < (agora - timedelta(hours = 48)):
+    if data_lancamento < (agora - timedelta(hours=48)):
         raise HTTPException(400, 'Só é permitido lançar retroativamente até 48 horas atrás.')
-
     if not schema.observacao or len(schema.observacao.strip()) < 5:
-        raise HTTPException(400, 'É obrigatório informar uma observação justificando o lançamento retroativo.')
+        raise HTTPException(400, 'É obrigatório informar uma observação.')
 
-    servico = session.query(Servico).filter(Servico.id == schema.servico_id).first()
-    if not servico:
-        raise HTTPException(404, 'Serviço não encontrado.')
-
+    if not schema.itens:
+        raise HTTPException(400, 'O atendimento precisa ter pelo menos 01(um) item.')
+    
+    ## criação de atendimento vazio
     try:
-        # CRIA O ATENDIMENTO JÁ FINALIZADO
         atendimento = Atendimento(
             barbeiro_id = usuario.id,
             status = 'FINALIZADO',
             forma_pagamento = schema.forma_pagamento,
-            total = schema.valor,
             data_fechamento = data_lancamento,
             observacao = f'[RETROATIVO] {schema.observacao}'
         )
         session.add(atendimento)
         session.flush()
 
-        # ADICIONA O ITEM (SERVICO) PARA MANTER O HISTORICO CORRETO
-        item = ItemAtendimento(
-            atendimento_id = atendimento.id,
-            tipo = 'SERVICO',
-            servico_id = servico.id,
-            quantidade = 1,
-            preco_unitario = schema.valor
-        )
-        session.add(item)
+        total_servicos = 0
+        total_geral = 0
+
+        #percorrer itens e adicionar
+        for item_schema in schema.itens:
+            if item_schema.tipo == 'SERVICO':
+                servico = session.query(Servico).filter(Servico.id == item_schema.item_id).first()
+                if not servico:
+                    raise HTTPException(404, f'Serviço ID {item_schema.item_id} não encontrado.')
+
+                preco_servico = float(servico.preco)
+                novo_item = ItemAtendimento(
+                    atendimento_id = atendimento.id,
+                    tipo = 'SERVICO',
+                    servico_id = servico.id,
+                    quantidade = item_schema.quantidade,
+                    preco_unitario = servico.preco
+                )
+                total_servicos += preco_servico * item_schema.quantidade
+
+            elif item_schema.tipo == 'PRODUTO':
+                produto = session.query(Produto).filter(Produto.id == item_schema.item_id).first()
+                if not produto or not produto.ativo:
+                    raise HTTPException(404, f'Produto ID {item_schema.item_id} não encontrado.')
+                if produto.estoque_atual < item_schema.quantidade:
+                    raise HTTPException(400, f'Estoque insuficiente para {produto.nome}')
+
+                ## Baixar estoque e criar movimento
+                produto.estoque_atual -= item_schema.quantidade
+                mov = MovimentoEstoque(
+                    produto_id = produto.id,
+                    tipo = 'SAIDA',
+                    quantidade = item_schema.quantidade,
+                    motivo = 'VENDA RETROATIVA',
+                    usuario_id = usuario.id
+                )
+                session.add(mov)
+
+                preco_produto = float(produto.preco_venda)
+                novo_item = ItemAtendimento(
+                    atendimento_id = atendimento.id,
+                    tipo = 'PRODUTO',
+                    produto_id = produto.id,
+                    quantidade = item_schema.quantidade,
+                    preco_unitario = produto.preco_venda
+                )
+                total_geral += preco_produto * item_schema.quantidade
+            else:
+                raise HTTPException(400, 'Tipo de item inválido.')
+
+            session.add(novo_item)
+
+        # Calculo do total geral e comissao p serviços
+        atendimento.total = float(total_servicos) + float(total_geral)
         session.flush()
 
-        # GERA COMISSÃO (APENAS SERVICO)
         barbeiro = session.query(Usuario).filter(Usuario.id == usuario.id).first()
-        percentual = barbeiro.percentual_comissao or 50.00
-        valor_comissao = (schema.valor * percentual) / 100
+        percentual = float(barbeiro.percentual_comissao or 50.00)
+        valor_comissao = (total_servicos * percentual) / 100
 
         comissao = Comissao(
             atendimento_id = atendimento.id,
             barbeiro_id = barbeiro.id,
             valor = valor_comissao,
-            percentual = percentual,
+            percentual = percentual
         )
         session.add(comissao)
         session.commit()
         session.refresh(atendimento)
 
-    except Exception:
+    except HTTPException:
         session.rollback()
-        raise HTTPException(500, 'Erro ao criar atendimento retroativo.')
+        raise
+
+    except Exception as e:
+        session.rollback()
+        print(f'ERRO NO RETROATIVO: {e}')
+        raise HTTPException(500, f'Erro ao criar atendimento retroativo composto. {str(e)}')
+
     return montar_resposta_atendimento(atendimento)
 
 @roteador_atendimentos.get('/{id_atendimento}', response_model=AtendimentoResponseSchema)

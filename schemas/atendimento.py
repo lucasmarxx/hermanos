@@ -53,3 +53,14 @@ class RetroativoSchema(BaseModel):
     valor: Decimal
     forma_pagamento: str
     observacao: str # OBRIGATÓRIO
+
+class ItemRetroSchema(BaseModel):
+    tipo: str # 'SERVICO' ou 'PRODUTO'
+    item_id: int
+    quantidade: int = 1
+
+class RetroativoCompostoSchema(BaseModel):
+    data_hora: str
+    forma_pagamento: str
+    observacao: str
+    itens: list[ItemRetroSchema]

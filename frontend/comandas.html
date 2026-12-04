@@ -383,61 +383,63 @@
         });
             console.log("Script do retroativo carregado!");
             document.getElementById("btn-retroativo").addEventListener("click", async () => {
-            alert("⚠️ ATENÇÃO: Use apenas para esquecimentos. O limite é de 48h atrás.");
-            
-            const dataHora = prompt("Data e Hora do atendimento (Ex: 04/12/2026 14:30):");
-            if (!dataHora) return;
-
-            try {
-                // 1. Busca a lista de serviços para mostrar ao barbeiro
-                const responseServicos = await apiFetch("/servicos/");
-                if (!responseServicos || !responseServicos.ok) {
-                    throw new Error("Não foi possível carregar a lista de serviços.");
-                }
-                const servicos = await responseServicos.json();
+                alert("⚠️ ATENÇÃO: Limite de 48h. Use o formato: S1 (Serviço ID 1) ou P2 (Produto ID 2).");
                 
-                if (servicos.length === 0) {
-                    alert("Nenhum serviço cadastrado no sistema.");
-                    return;
+                const dataHora = prompt("Data e Hora (Ex: 04/12/2026 14:30):");
+                if (!dataHora) return;
+
+                try {
+                    // Busca serviços e produtos
+                    const [resServ, resProd] = await Promise.all([
+                        apiFetch("/servicos/"), apiFetch("/produtos/")
+                    ]);
+                    const servicos = await resServ.json();
+                    const produtos = await resProd.json();
+
+                    // Monta o guia de IDs
+                    let guia = "IDs disponíveis:\n";
+                    guia += "--- SERVIÇOS ---\n";
+                    servicos.forEach(s => guia += `S${s.id} - ${s.nome} (R$ ${parseFloat(s.preco).toFixed(2)})\n`);
+                    guia += "--- PRODUTOS ---\n";
+                    produtos.forEach(p => guia += `P${p.id} - ${p.nome} (R$ ${parseFloat(p.preco_venda).toFixed(2)})\n`);
+                    
+                    alert(guia); // Mostra a lista pro barbeiro consultar
+
+                    const itensStr = prompt("Digite os itens (Ex: S1, P2, S3):");
+                    if (!itensStr) return;
+
+                    // Converte "S1, P2" em [{tipo: "SERVICO", item_id: 1}, {tipo: "PRODUTO", item_id: 2}]
+                    const itens = itensStr.split(',').map(s => {
+                        s = s.trim().toUpperCase();
+                        if (s.startsWith("S")) return { tipo: "SERVICO", item_id: parseInt(s.substring(1)), quantidade: 1 };
+                        if (s.startsWith("P")) return { tipo: "PRODUTO", item_id: parseInt(s.substring(1)), quantidade: 1 };
+                        throw new Error("Formato inválido. Use S para serviço e P para produto.");
+                    });
+
+                    const pagamento = prompt("Forma de pagamento (DINHEIRO, PIX, DEBITO, CREDITO):").toUpperCase();
+                    const observacao = prompt("Justificativa (Obrigatório):");
+
+                    const response = await apiFetch("/atendimentos/retroativo-composto", {
+                        method: "POST",
+                        body: JSON.stringify({
+                            data_hora: dataHora,
+                            forma_pagamento: pagamento,
+                            observacao: observacao,
+                            itens: itens
+                        }),
+                    });
+
+                    if (response && response.ok) {
+                        alert("✅ Atendimento retroativo composto registrado!");
+                        await carregarComandas(); 
+                    } else {
+                        const erro = await response.json();
+                        alert("❌ Erro: " + erro.detail);
+                    }
+                } catch (err) {
+                    alert("❌ " + err.message);
                 }
-
-                // 2. Monta a lista de opções para o prompt
-                let listaOpcoes = "Escolha o ID do serviço:\n\n";
-                servicos.forEach(s => {
-                    listaOpcoes += `[${s.id}] - ${s.nome} (R$ ${parseFloat(s.preco).toFixed(2)})\n`;
-                });
-
-                const idServico = prompt(listaOpcoes);
-                if (!idServico) return;
-
-                // 3. Pede o valor (pode pegar o valor do serviço automaticamente, mas deixamos editável)
-                const valorStr = prompt("Valor total (Ex: 35.00):");
-                const pagamento = prompt("Forma de pagamento (DINHEIRO, PIX, DEBITO, CREDITO):").toUpperCase();
-                const observacao = prompt("Justificativa (Obrigatório):");
-
-                // 4. Envia para o backend
-                const response = await apiFetch("/atendimentos/retroativo", {
-                    method: "POST",
-                    body: JSON.stringify({
-                        data_hora: dataHora,
-                        servico_id: parseInt(idServico),
-                        valor: parseFloat(valorStr),
-                        forma_pagamento: pagamento,
-                        observacao: observacao
-                    }),
-                });
-
-                if (response && response.ok) {
-                    alert("✅ Atendimento retroativo registrado com sucesso!");
-                    await carregarComandas(); 
-                } else {
-                    const erro = await response.json();
-                    alert("❌ Erro: " + erro.detail);
-                }
-            } catch (err) {
-                alert("❌ " + err.message);
-            }
-        });
+            });
         // ===== ADICIONAR BEBIDA =====
         function abrirModalBebida(comandaId) {
             comandaAtualParaBebida = comandaId;
