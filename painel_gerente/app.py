@@ -2,7 +2,7 @@ import streamlit as st
 import requests
 import pandas as pd
 import plotly.express as px
-
+import zoneinfo
 import datetime
 
 ### CONFIG
@@ -98,8 +98,15 @@ def tela_historico():
 
 ## ESTEIRA DE HISTORICO
     for a in atendimentos:
-        dt = datetime.datetime.fromisoformat(a['data_fechamento'].replace('Z', '+00:00'))
-        dt_formatada = dt.strftime('%d/%m/%Y às %H:%M')
+        dt_utc = datetime.datetime.fromisoformat(a['data_fechamento'].replace('Z', '+00:00'))
+
+        if dt_utc.tzinfo is None:
+            dt_utc = dt_utc.replace(tzinfo=datetime.timezone.utc)
+
+        fuso_brasilia = zoneinfo.ZoneInfo('America/Sao_Paulo')
+        dt_local = dt_utc.astimezone(fuso_brasilia)
+
+        dt_formatada = dt_local.strftime('%d/%m/%Y às %H:%M')
 
         tem_servico = any(item['tipo'] == 'SERVICO' for item in a['itens'])
         icone = "✂️" if tem_servico else "🥤"
