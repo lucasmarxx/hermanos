@@ -351,21 +351,6 @@ async def listar_meus_atendimentos(
 
     return [montar_resposta_atendimento(a) for a in atendimentos]
 
-@roteador_atendimentos.get('/{id_atendimento}', response_model=AtendimentoResponseSchema)
-async def visualizar_atendimento(
-    id_atendimento: int,
-    session: Session = Depends(pegar_session),
-    usuario: Usuario = Depends(verificar_token),
-):
-    atendimento = session.query(Atendimento).filter(Atendimento.id == id_atendimento).first()
-
-    if not atendimento:
-        raise HTTPException(404, 'Atendimento não encontrado.')
-    if not usuario.admin and atendimento.barbeiro.id != usuario.id:
-        raise HTTPException(403, 'Você não tem permissão para ver essa comanda.')
-
-    return montar_resposta_atendimento(atendimento)
-
 @roteador_atendimentos.post('/avulsa', response_model=AtendimentoResponseSchema)
 async def criar_venda_avulsa(
     schema: VendaAvulsaSchema,
@@ -401,5 +386,20 @@ async def criar_venda_avulsa(
     session.add(comissao)
     session.commit()
     session.refresh(atendimento)
+
+    return montar_resposta_atendimento(atendimento)
+
+@roteador_atendimentos.get('/{id_atendimento}', response_model=AtendimentoResponseSchema)
+async def visualizar_atendimento(
+    id_atendimento: int,
+    session: Session = Depends(pegar_session),
+    usuario: Usuario = Depends(verificar_token),
+):
+    atendimento = session.query(Atendimento).filter(Atendimento.id == id_atendimento).first()
+
+    if not atendimento:
+        raise HTTPException(404, 'Atendimento não encontrado.')
+    if not usuario.admin and atendimento.barbeiro.id != usuario.id:
+        raise HTTPException(403, 'Você não tem permissão para ver essa comanda.')
 
     return montar_resposta_atendimento(atendimento)
