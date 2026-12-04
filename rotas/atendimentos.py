@@ -35,6 +35,7 @@ def montar_resposta_atendimento(atendimento) -> dict:
         "status": atendimento.status,
         "forma_pagamento": atendimento.forma_pagamento,
         "total": atendimento.total,
+        "observacao": atendimento.observacao,
         "itens": [
             {
                 "id": item.id,
@@ -425,7 +426,7 @@ async def criar_atendimento_retroativo(
     usuario: Usuario = Depends(verificar_token),
 ):
     try:
-        data_lancamento = datetime.strptime(schema.data_hora, '%Y-%m-%d %H:%M')
+        data_lancamento = datetime.strptime(schema.data_hora, '%d/%m/%Y %H:%M')
         fuso_brasilia = zoneinfo.ZoneInfo('America/Sao_Paulo')
         data_lancamento = data_lancamento.replace(tzinfo=fuso_brasilia).astimezone(timezone.utc)
     except ValueError:

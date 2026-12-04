@@ -37,8 +37,8 @@ class AtendimentoResponseSchema(BaseModel):
     status: str
     forma_pagamento: Optional[str] = None
     total: Decimal
-    itens: list[ItemAtendimentoResponseSchema] = []
     observacao: Optional[str] = None
+    itens: list[ItemAtendimentoResponseSchema] = []
 
     model_config = ConfigDict(from_attributes=True)
 

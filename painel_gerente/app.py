@@ -111,15 +111,21 @@ def tela_historico():
         tem_servico = any(item['tipo'] == 'SERVICO' for item in a['itens'])
         icone = "✂️" if tem_servico else "🥤"
 
-        titulo = f'{icone} {dt_formatada} - {a.get("cliente_nome") or "Cliente Avulso"}'
+        obs = a.get('observacao') or ''
+        is_retroativo = '[RETROATIVO]' in obs
+
+        alerta = ' ⚠️' if is_retroativo else ''
+        titulo = f'{icone}{alerta} {dt_formatada} - {a.get("cliente_nome") or "Cliente Avulso"}'
+
 
         with st.expander(titulo):
             st.write(f'**Barbeiro ID:** {a["barbeiro_id"]}') # Idealmente, buscar o nome
             st.write(f'**Total:** R${float(a["total"]):.2f}')
             st.write(f'**Forma de Pagamento:** {a["forma_pagamento"]}')
 
-            if a.get('observacao'):
-                st.info(f'Obs: {a["observacao"]}')
+            if obs:
+                texto_limpo = obs.replace('[RETROATIVO]', '').strip()
+                st.warning(f'Justificativa: {texto_limpo}')
 
             st.markdown('**Itens:**')
             for item in a['itens']:
