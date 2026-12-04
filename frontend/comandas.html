@@ -387,13 +387,35 @@
             
             const dataHora = prompt("Data e Hora do atendimento (Ex: 04/12/2026 14:30):");
             if (!dataHora) return;
-            
-            const idServico = prompt("ID do Serviço (Ex: 1 para Corte, 2 para Barba):");
-            const valorStr = prompt("Valor total (Ex: 35.00):");
-            const pagamento = prompt("Forma de pagamento (DINHEIRO, PIX, DEBITO, CREDITO):").toUpperCase();
-            const observacao = prompt("Justificativa (Obrigatório):");
 
             try {
+                // 1. Busca a lista de serviços para mostrar ao barbeiro
+                const responseServicos = await apiFetch("/servicos/");
+                if (!responseServicos || !responseServicos.ok) {
+                    throw new Error("Não foi possível carregar a lista de serviços.");
+                }
+                const servicos = await responseServicos.json();
+                
+                if (servicos.length === 0) {
+                    alert("Nenhum serviço cadastrado no sistema.");
+                    return;
+                }
+
+                // 2. Monta a lista de opções para o prompt
+                let listaOpcoes = "Escolha o ID do serviço:\n\n";
+                servicos.forEach(s => {
+                    listaOpcoes += `[${s.id}] - ${s.nome} (R$ ${parseFloat(s.preco).toFixed(2)})\n`;
+                });
+
+                const idServico = prompt(listaOpcoes);
+                if (!idServico) return;
+
+                // 3. Pede o valor (pode pegar o valor do serviço automaticamente, mas deixamos editável)
+                const valorStr = prompt("Valor total (Ex: 35.00):");
+                const pagamento = prompt("Forma de pagamento (DINHEIRO, PIX, DEBITO, CREDITO):").toUpperCase();
+                const observacao = prompt("Justificativa (Obrigatório):");
+
+                // 4. Envia para o backend
                 const response = await apiFetch("/atendimentos/retroativo", {
                     method: "POST",
                     body: JSON.stringify({
@@ -405,17 +427,17 @@
                     }),
                 });
 
-            if (response && response.ok) {
-                alert("✅ Atendimento retroativo registrado com sucesso!");
-                await carregarComandas(); 
-            } else {
-                const erro = await response.json();
-                alert("❌ Erro: " + erro.detail);
+                if (response && response.ok) {
+                    alert("✅ Atendimento retroativo registrado com sucesso!");
+                    await carregarComandas(); 
+                } else {
+                    const erro = await response.json();
+                    alert("❌ Erro: " + erro.detail);
+                }
+            } catch (err) {
+                alert("❌ " + err.message);
             }
-        } catch (err) {
-            alert("❌ Erro de conexão.");
-        }
-    });
+        });
         // ===== ADICIONAR BEBIDA =====
         function abrirModalBebida(comandaId) {
             comandaAtualParaBebida = comandaId;
