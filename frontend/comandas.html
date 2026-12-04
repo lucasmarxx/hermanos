@@ -351,40 +351,7 @@
             alert("Valor inválido.");
             return;
         }
-            document.getElementById("btn-retroativo").addEventListener("click", async () => {
-        alert("⚠️ ATENÇÃO: Use apenas para esquecimentos. O limite é de 48h atrás.");
-        
-        const dataHora = prompt("Data e Hora do atendimento (Ex: 2026-12-04 14:30):");
-        if (!dataHora) return;
-        
-        const idServico = prompt("ID do Serviço (Ex: 1 para Corte, 2 para Barba):");
-        const valorStr = prompt("Valor total (Ex: 35.00):");
-        const pagamento = prompt("Forma de pagamento (DINHEIRO, PIX, DEBITO, CREDITO):").toUpperCase();
-        const observacao = prompt("Justificativa (Obrigatório):");
-
-        try {
-            const response = await apiFetch("/atendimentos/retroativo", {
-                method: "POST",
-                body: JSON.stringify({
-                    data_hora: dataHora,
-                    servico_id: parseInt(idServico),
-                    valor: parseFloat(valorStr),
-                    forma_pagamento: pagamento,
-                    observacao: observacao
-                }),
-            });
-
-        if (response && response.ok) {
-            alert("✅ Atendimento retroativo registrado com sucesso!");
-            await carregarComandas(); 
-        } else {
-            const erro = await response.json();
-            alert("❌ Erro: " + erro.detail);
-        }
-    } catch (err) {
-        alert("❌ Erro de conexão.");
-    }
-});
+            
         const pagamento = prompt("Forma de pagamento (DINHEIRO, PIX, DEBITO, CREDITO):", "DINHEIRO").toUpperCase();
         if (!["DINHEIRO", "PIX", "DEBITO", "CREDITO"].includes(pagamento)) {
             alert("Forma de pagamento inválida.");
@@ -414,7 +381,41 @@
                 alert("Erro de conexão.");
             }
         });
+            console.log("Script do retroativo carregado!");
+            document.getElementById("btn-retroativo").addEventListener("click", async () => {
+            alert("⚠️ ATENÇÃO: Use apenas para esquecimentos. O limite é de 48h atrás.");
+            
+            const dataHora = prompt("Data e Hora do atendimento (Ex: 2026-12-04 14:30):");
+            if (!dataHora) return;
+            
+            const idServico = prompt("ID do Serviço (Ex: 1 para Corte, 2 para Barba):");
+            const valorStr = prompt("Valor total (Ex: 35.00):");
+            const pagamento = prompt("Forma de pagamento (DINHEIRO, PIX, DEBITO, CREDITO):").toUpperCase();
+            const observacao = prompt("Justificativa (Obrigatório):");
 
+            try {
+                const response = await apiFetch("/atendimentos/retroativo", {
+                    method: "POST",
+                    body: JSON.stringify({
+                        data_hora: dataHora,
+                        servico_id: parseInt(idServico),
+                        valor: parseFloat(valorStr),
+                        forma_pagamento: pagamento,
+                        observacao: observacao
+                    }),
+                });
+
+            if (response && response.ok) {
+                alert("✅ Atendimento retroativo registrado com sucesso!");
+                await carregarComandas(); 
+            } else {
+                const erro = await response.json();
+                alert("❌ Erro: " + erro.detail);
+            }
+        } catch (err) {
+            alert("❌ Erro de conexão.");
+        }
+    });
         // ===== ADICIONAR BEBIDA =====
         function abrirModalBebida(comandaId) {
             comandaAtualParaBebida = comandaId;
