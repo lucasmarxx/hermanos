@@ -80,7 +80,13 @@ def tela_login():
 def tela_historico():
     st.title('Histórico de Atendimentos')
 
-    data_filtro = st.date_input('Filtrar por data', value=None)
+    data_filtro = st.date_input(
+        'Filtrar por data',
+        value=None,
+        format = 'DD/MM/YYYY')
+    if not data_filtro:
+        st.caption("Dica: Selecione a data no formato Dia/Mês/Ano (ex: 04/12/2026).")
+
     url = f'{API_URL}/atendimentos/historico'
     if data_filtro:
         url += f'?data={data_filtro.strftime("%Y-%m-%d")}'
