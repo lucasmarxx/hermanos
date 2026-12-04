@@ -46,3 +46,10 @@ class VendaAvulsaSchema(BaseModel):
     valor: Decimal
     forma_pagamento: str
     observacao: Optional[str] = None
+
+class RetroativoSchema(BaseModel):
+    data_hora: str # Formato YYYY-MM-DD HH:MM
+    servico_id: int
+    valor: Decimal
+    forma_pagamento: str
+    observacao: str # OBRIGATÓRIO
