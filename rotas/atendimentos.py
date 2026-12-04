@@ -262,10 +262,15 @@ async def finalizar_atendimento(
         atendimento.data_fechamento = datetime.now(UTC)
 
         #### COMISSAO ####
+        total_servicos = sum(
+            float(item.preco_unitario) * item.quantidade 
+            for item in atendimento.itens
+            if item.tipo == 'SERVICO'
+        )
 
         barbeiro = session.query(Usuario).filter(Usuario.id == atendimento.barbeiro_id).first()
         percentual = barbeiro.percentual_comissao or 50.00
-        valor_comissao = (atendimento.total * percentual) / 100
+        valor_comissao = (total_servicos * percentual) / 100
 
         comissao = Comissao(
             atendimento_id = atendimento.id,
