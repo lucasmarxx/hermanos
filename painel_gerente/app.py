@@ -76,16 +76,39 @@ def tela_login():
         st.caption(f'API: {API_URL}')
 
 ### TELA: HISTORICO
+### funções de busca com cache (para o painel ser mais agil)
+@st.cache_data(ttl=60)
+def buscar_resumo_e_caixa(inicio_str, fim_str):
+    # buscar dados do periodo
+    r_periodo = requests.get(f'{API_URL}/caixa/periodo?inicio={inicio_str}&fim={fim_str}', headers=headers_autenticados(), timeout=10)
+
+    # buscar dados do grafico
+    r_grafico = requests.get(f'{API_URL}/caixa/grafico?inicio={inicio_str}&fim={fim_str}', headers=headers_autenticados(), timeout=10)
+
+    # buscar estoque completo
+    r_estoque = requests.get(f'{API_URL}/produtos/', headers=headers_autenticados(), timeout=10)
+
+    return {
+        'caixa': r_periodo.json() if r_periodo.status_code == 200 else None,
+        'grafico': r_grafico.json() if r_grafico.status_code == 200 else None,
+        'estoque': r_estoque.json() if r_estoque.status_code == 200 else None
+    }
+
+@st.cache_data(ttl=60)
+def buscar_historico():
+    r = requests.get(f'{API_URL}/atendimentos/historico', headers=headers_autenticados(), timeout=10)
+    if r.status_code == 200:
+        return r.json()
+    return None
 
 def tela_historico():
     st.title('Histórico de Atendimentos')
 
-    r = requests.get(f'{API_URL}/atendimentos/historico', headers=headers_autenticados(), timeout=10)
-    if r.status_code != 200:
-        st.error(f'Erro ao carregar histórico: {r.json().get("detail", r.status_code)}')
+    atendimentos = buscar_historico()
+    
+    if atendimentos is None:
+        st.error(f'Erro ao carregar histórico.')
         return
-
-    atendimentos = r.json()
 
     if not atendimentos:
         st.info('Nenhum atendimento encontrado.')
@@ -104,22 +127,26 @@ def tela_historico():
             dt_utc = dt_utc.replace(tzinfo=datetime.timezone.utc)
 
         dt_local = dt_utc.astimezone(fuso_brasilia)
-        nome_mes = f'{meses_pt[dt_local.month]}/{dt_local.year}'
+        chave_ordenacao = f'{dt_local.year}-{dt_local.month:02d}'
 
-        if nome_mes not in agrupado_por_mes:
-            agrupado_por_mes[nome_mes] = []
+        if chave_ordenacao not in agrupado_por_mes:
+            agrupado_por_mes[chave_ordenacao] = []
 
-        agrupado_por_mes[nome_mes].append(a)
+        agrupado_por_mes[chave_ordenacao].append(a)
 
     # 2. SEGUNDO LAÇO: Desenha as caixas (FORA do laço de cima)
     chaves_ordenadas = sorted(agrupado_por_mes.keys(), reverse=True)
     
-    for mes_ano in chaves_ordenadas:
-        lista_atendimentos = agrupado_por_mes[mes_ano]
+    for chave in chaves_ordenadas:
+        lista_atendimentos = agrupado_por_mes[chave]
+
+        # Conversão da chave de volta para nome bonito, (2026-12) => dezembro/2026
+        ano, mes = chave.split('-')
+        nome_mes_bonito = f'{meses_pt[int(mes)]}/{ano}'
 
         total_mes = sum(float(atend['total']) for atend in lista_atendimentos)
 
-        with st.expander(f'🗓️ {mes_ano} (Faturamento: R$ {total_mes:.2f} | {len(lista_atendimentos)} atendimentos)', expanded=True):
+        with st.expander(f'🗓️ {nome_mes_bonito} (Faturamento: R$ {total_mes:.2f} | {len(lista_atendimentos)} atendimentos)', expanded=False):
             
             for a in lista_atendimentos:
                 dt_utc_atend = datetime.datetime.fromisoformat(a['data_fechamento'].replace('Z', '+00:00'))
@@ -152,78 +179,67 @@ def tela_historico():
                     for item in a['itens']:
                         nome_item = item.get('nome') or ('Serviço' if item['tipo'] == 'SERVICO' else 'Produto')
                         st.write(f'- {item["quantidade"]}x {nome_item} (R$ {float(item["preco_unitario"]):.2f})')
+
 ### TELA: RESUMO DO DIA
 
 def tela_resumo():
-    st.title("Resumo Financeiro")
-
-    # Calendário de período
+    st.title("📊 Resumo Financeiro")
+    
     col1, col2 = st.columns(2)
     with col1:
-        inicio = st.date_input('Data Inicial', datetime.date.today() - datetime.timedelta(days=7))
+        inicio = st.date_input("Data Inicial", datetime.date.today() - datetime.timedelta(days=7))
     with col2:
-        fim = st.date_input('Data Final', datetime.date.today())
+        fim = st.date_input("Data Final", datetime.date.today())
 
     if inicio > fim:
-        st.error('A data inicial deve ser anterior à final.')
+        st.error("A data inicial deve ser anterior à final.")
         return
 
-    inicio_str = inicio.strftime('%Y-%m-%d')
-    fim_str = fim.strftime('%Y-%m-%d')
+    inicio_str = inicio.strftime("%Y-%m-%d")
+    fim_str = fim.strftime("%Y-%m-%d")
 
-    # Buscar dados do período
+    # 👇 Usando a função com cache (muito mais rápido!)
+    dados = buscar_resumo_e_caixa(inicio_str, fim_str)
+    
+    if not dados["caixa"]:
+        st.error("Erro ao carregar dados do período.")
+        return
 
-    r_periodo = requests.get(f'{API_URL}/caixa/periodo?inicio={inicio_str}&fim={fim_str}', headers=headers_autenticados(), timeout=10)
+    caixa = dados["caixa"]
+    
+    # Cards do período
+    col1, col2, col3 = st.columns(3)
+    col1.metric("Total Recebido", f"R$ {float(caixa['total_recebido']):.2f}")
+    col2.metric("Comissões a Pagar", f"R$ {float(caixa['total_comissoes']):.2f}")
+    col3.metric("Lucro da Loja", f"R$ {float(caixa['lucro_loja']):.2f}")
+    
+    # Gráfico
+    st.subheader("📈 Faturamento por Dia")
+    if dados["grafico"] and len(dados["grafico"]) > 0:
+        df = pd.DataFrame(dados["grafico"])
+        df['total'] = df['total'].astype(float)
+        fig = px.bar(df, x='data', y='total', text='total', labels={'data': 'Data', 'total': 'Faturamento (R$)'}, color_discrete_sequence=['#EAB308'])
+        fig.update_traces(texttemplate='R$ %{text:.2f}', textposition='outside')
+        fig.update_layout(plot_bgcolor='rgba(0,0,0,0)', paper_bgcolor='rgba(0,0,0,0)', font_color='white')
+        st.plotly_chart(fig, use_container_width=True)
+    else:
+        st.info("Nenhum faturamento no período selecionado.")
 
-    if r_periodo.status_code == 200:
-        caixa = r_periodo.json()
-
-        # Cards do período
-        col1, col2, col3 = st.columns(3)
-        col1.metric('Total Recebido', f'R$ {caixa['total_recebido']:.2f}')
-        col2.metric('Comissões a pagar', f'R$ {caixa['total_comissoes']:.2f}')
-        col3.metric('Lucro da Loja', f'R$ {caixa['lucro_loja']:.2f}')
-
-        # Gráfico faturamento
-        r_grafico = requests.get(f'{API_URL}/caixa/grafico?inicio={inicio_str}%fim={fim_str}', headers=headers_autenticados(), timeout=10)
+    # Formas de pagamento
+    st.subheader("Por Forma de Pagamento")
+    formas = caixa.get("por_forma_pagamento", {})
+    if formas:
+        st.table([{"Forma": k.capitalize(), "Valor": f"R$ {float(v):.2f}"} for k, v in formas.items()])
         
-        if r_grafico.status_code == 200:
-            dados_grafico = r_grafico.json()
-            if dados_grafico:
-                st.subheader("📈 Faturamento por Dia")
-                # Transforma a lista em um dicionário {data: total} para o streamlit plotar
-                
-                dict_grafico = {item['data']: item['total'] for item in dados_grafico}
-                st.bar_chart(dict_grafico)
-            else:
-                st.info('Nenhum faturamento no período selecionado.')
+    # Estoque Completo
+    st.divider()
+    st.subheader("📦 Estoque Atual (Todos os Produtos)")
+    if dados["estoque"]:
+        st.dataframe(
+            [{"Produto": p["nome"], "Estoque": p["estoque_atual"], "Mínimo": p["estoque_minimo"], "Preço Venda": f"R$ {float(p['preco_venda']):.2f}"} for p in dados["estoque"]],
+            use_container_width=True
+        )
 
-        # Formas de pagamento 
-        st.subheader('Por Forma de Pagamento')
-        formas = caixa.get('por_forma_pagamento', {})
-        if formas:
-            st.table([{'Forma': k.capitalize(), 'Valor': f'R$ {v:.2f}'} for k, v in formas.items()])
-        
-        else:
-            st.error('Erro ao carregar dados do período.')
-
-        # Estoque completo ---- abaixo do resumo
-
-        st.divider()
-        st.subheader('📦 Estoque Atual (Todos os Produtos)')
-        r_estoque = requests.get(f'{API_URL}/produtos/', headers=headers_autenticados(), timeout=10)
-        
-        if r_estoque.status_code == 200:
-            produtos = r_estoque.json()
-            if produtos:
-                # Cria a tabela visual
-                st.dataframe(
-                    [{'Produto': p['nome'], 'Estoque': p['estoque_atual'], 'Mínimo': p['estoque_minimo'], 'Preço Venda': f"R$ {float(p['preco_venda']):.2f}"} for p in produtos],
-                    use_container_width=True
-                )
-
-            else:
-                st.info('Nenhum produto cadastrado.')
 ### TELA RANKING DE BARBEIROS
 
 def tela_ranking():
@@ -355,7 +371,7 @@ else:
         st.title('Hermanos')
         st.caption(f'{st.session_state.usuario}')
         st.divider()
-
+        
         pagina = st.radio(
             'Navegação',
             ['Resumo Financeiro', 'Histórico', 'Ranking', 'Estoque', 'Comissões'],
@@ -365,6 +381,10 @@ else:
         st.divider()
         if st.button('Sair', use_container_width=True):
             fazer_logout()
+            st.rerun()
+
+        if st.button("🔄 Atualizar Dados", use_container_width=True):
+            st.cache_data.clear()
             st.rerun()
 
     if pagina == 'Resumo Financeiro':
