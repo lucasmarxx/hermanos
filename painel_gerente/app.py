@@ -325,7 +325,7 @@ else:
 
         pagina = st.radio(
             'Navegação',
-            ['Resumo Financeiro', 'Ranking', 'Estoque', 'Comissões'],
+            ['Resumo Financeiro', 'Histórico', 'Ranking', 'Estoque', 'Comissões'],
             label_visibility='collapsed',
         )
 
@@ -336,6 +336,8 @@ else:
 
     if pagina == 'Resumo Financeiro':
         tela_resumo()
+    elif pagina == 'Histórico':
+        tela_historico()
     elif pagina == 'Ranking':
         tela_ranking()
     elif pagina == 'Estoque':
