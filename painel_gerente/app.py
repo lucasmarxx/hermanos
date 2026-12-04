@@ -80,18 +80,7 @@ def tela_login():
 def tela_historico():
     st.title('Histórico de Atendimentos')
 
-    data_filtro = st.date_input(
-        'Filtrar por data',
-        value=None,
-        format = 'DD/MM/YYYY')
-    if not data_filtro:
-        st.caption("Dica: Selecione a data no formato Dia/Mês/Ano (ex: 04/12/2026).")
-
-    url = f'{API_URL}/atendimentos/historico'
-    if data_filtro:
-        url += f'?data={data_filtro.strftime("%Y-%m-%d")}'
-
-    r = requests.get(url, headers=headers_autenticados(), timeout=10)
+    r = requests.get(f'{API_URL}/atendimentos/historico', headers=headers_autenticados(), timeout=10)
     if r.status_code != 200:
         st.error(f'Erro ao carregar histórico: {r.json().get("detail", r.status_code)}')
         return
@@ -99,45 +88,70 @@ def tela_historico():
     atendimentos = r.json()
 
     if not atendimentos:
-        st.info('Nenhum atendimento encontrado para este filtro.')
+        st.info('Nenhum atendimento encontrado.')
         return
 
-## ESTEIRA DE HISTORICO
+    agrupado_por_mes = {}
+
+    fuso_brasilia = zoneinfo.ZoneInfo('America/Sao_Paulo')
+    meses_pt = ['', 'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto',
+                'Setembro', 'Outubro', 'Novembro', 'Dezembro']
+
+    # 1. PRIMEIRO LAÇO: Apenas agrupa os dados (sem desenhar na tela)
     for a in atendimentos:
         dt_utc = datetime.datetime.fromisoformat(a['data_fechamento'].replace('Z', '+00:00'))
-
         if dt_utc.tzinfo is None:
             dt_utc = dt_utc.replace(tzinfo=datetime.timezone.utc)
 
-        fuso_brasilia = zoneinfo.ZoneInfo('America/Sao_Paulo')
         dt_local = dt_utc.astimezone(fuso_brasilia)
+        nome_mes = f'{meses_pt[dt_local.month]}/{dt_local.year}'
 
-        dt_formatada = dt_local.strftime('%d/%m/%Y às %H:%M')
+        if nome_mes not in agrupado_por_mes:
+            agrupado_por_mes[nome_mes] = []
 
-        tem_servico = any(item['tipo'] == 'SERVICO' for item in a['itens'])
-        icone = "✂️" if tem_servico else "🥤"
+        agrupado_por_mes[nome_mes].append(a)
 
-        obs = a.get('observacao') or ''
-        is_retroativo = '[RETROATIVO]' in obs
+    # 2. SEGUNDO LAÇO: Desenha as caixas (FORA do laço de cima)
+    chaves_ordenadas = sorted(agrupado_por_mes.keys(), reverse=True)
+    
+    for mes_ano in chaves_ordenadas:
+        lista_atendimentos = agrupado_por_mes[mes_ano]
 
-        alerta = ' ⚠️' if is_retroativo else ''
-        titulo = f'{icone}{alerta} {dt_formatada} - {a.get("cliente_nome") or "Cliente Avulso"}'
+        total_mes = sum(float(atend['total']) for atend in lista_atendimentos)
 
+        with st.expander(f'🗓️ {mes_ano} (Faturamento: R$ {total_mes:.2f} | {len(lista_atendimentos)} atendimentos)', expanded=True):
+            
+            for a in lista_atendimentos:
+                dt_utc_atend = datetime.datetime.fromisoformat(a['data_fechamento'].replace('Z', '+00:00'))
 
-        with st.expander(titulo):
-            st.write(f'**Barbeiro ID:** {a["barbeiro_id"]}') # Idealmente, buscar o nome
-            st.write(f'**Total:** R${float(a["total"]):.2f}')
-            st.write(f'**Forma de Pagamento:** {a["forma_pagamento"]}')
+                if dt_utc_atend.tzinfo is None:
+                    dt_utc_atend = dt_utc_atend.replace(tzinfo=datetime.timezone.utc)
+                    
+                dt_local_atend = dt_utc_atend.astimezone(fuso_brasilia)
+                dt_formatada = dt_local_atend.strftime('%d/%m/%Y às %H:%M')
 
-            if obs:
-                texto_limpo = obs.replace('[RETROATIVO]', '').strip()
-                st.warning(f'Justificativa: {texto_limpo}')
+                tem_servico = any(item['tipo'] == 'SERVICO' for item in a['itens'])
+                icone = "✂️" if tem_servico else "🥤"
 
-            st.markdown('**Itens:**')
-            for item in a['itens']:
-                nome_item = item.get('nome') or ('Serviço' if item['tipo'] == 'SERVICO' else 'Produto')
-                st.write(f'- {item["quantidade"]}x {nome_item} (R$ {float(item["preco_unitario"]):.2f})')
+                obs = a.get('observacao') or ''
+                is_retroativo = '[RETROATIVO]' in obs
 
+                alerta = ' ⚠️' if is_retroativo else ''
+                titulo = f'{icone}{alerta} {dt_formatada} - {a.get("cliente_nome") or "Cliente Avulso"}'
+
+                with st.expander(titulo):
+                    st.write(f'**Barbeiro ID:** {a["barbeiro_id"]}')
+                    st.write(f'**Total:** R${float(a["total"]):.2f}')
+                    st.write(f'**Forma de Pagamento:** {a["forma_pagamento"]}')
+
+                    if obs:
+                        texto_limpo = obs.replace('[RETROATIVO]', '').strip()
+                        st.warning(f'Justificativa: {texto_limpo}')
+
+                    st.markdown('**Itens:**')
+                    for item in a['itens']:
+                        nome_item = item.get('nome') or ('Serviço' if item['tipo'] == 'SERVICO' else 'Produto')
+                        st.write(f'- {item["quantidade"]}x {nome_item} (R$ {float(item["preco_unitario"]):.2f})')
 ### TELA: RESUMO DO DIA
 
 def tela_resumo():
