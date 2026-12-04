@@ -2,8 +2,9 @@ from datetime import UTC, datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+from typing import List, Optional
 
-from dependencies import pegar_session, verificar_token
+from dependencies import pegar_session, verificar_token, verificar_admin
 from models import (
     Atendimento,
     Comissao,
@@ -394,6 +395,27 @@ async def criar_venda_avulsa(
 
     return montar_resposta_atendimento(atendimento)
 
+@roteador_atendimentos.get('/historico', response_model=List[AtendimentoResponseSchema])
+async def historico_atendimentos(
+    data: Optional[str] = None, # YYYY-MM-DD
+    session: Session = Depends(pegar_session),
+    usuario: Usuario = Depends(verificar_admin), # só o gerente vê
+):
+    query = session.query(Atendimento).filter(Atendimento.status == 'FINALIZADO')
+
+    if data:
+        try:
+            data_alvo = datetime.strptime(data, '%Y-%m-%d').date()
+            inicio = datetime.combine(data_alvo, datetime.min.time()).replace(tzinfo=UTC)
+            fim = datetime.combine(data_alvo, datetime.max.time()).replace(tzinfo=UTC)
+            query = query.filter(Atendimento.data_fechamento >= inicio, Atendimento.data_fechamento <= fim)
+
+        except ValueError:
+            raise HTTPException(400, 'Data inválida. Use YYYY-MM-DD.')
+
+    atendimentos = query.order_by(Atendimento.data_fechamento.desc()).all()
+    return [montar_resposta_atendimento(a) for a in atendimentos]
+    
 @roteador_atendimentos.get('/{id_atendimento}', response_model=AtendimentoResponseSchema)
 async def visualizar_atendimento(
     id_atendimento: int,
