@@ -1,8 +1,9 @@
-from datetime import UTC, datetime, timezone
+from datetime import UTC, datetime, timezone, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List, Optional
+import zoneinfo
 
 from dependencies import pegar_session, verificar_token, verificar_admin
 from models import (
@@ -19,7 +20,8 @@ from schemas.atendimento import (
     AdicionarProdutoSchema,
     AtendimentoResponseSchema,
     FinalizarAtendimentoSchema,
-    VendaAvulsaSchema
+    VendaAvulsaSchema,
+    RetroativoSchema
 )
 
 def montar_resposta_atendimento(atendimento) -> dict:
@@ -415,7 +417,79 @@ async def historico_atendimentos(
 
     atendimentos = query.order_by(Atendimento.data_fechamento.desc()).all()
     return [montar_resposta_atendimento(a) for a in atendimentos]
-    
+
+@roteador_atendimentos.post('/retroativo', response_model=AtendimentoResponseSchema)
+async def criar_atendimento_retroativo(
+    schema: RetroativoSchema,
+    session: Session = Depends(pegar_session),
+    usuario: Usuario = Depends(verificar_token),
+):
+    try:
+        data_lancamento = datetime.strptime(schema.data_hora, '%Y-%m-%d %H:%M')
+        fuso_brasilia = zoneinfo.ZoneInfo('America/Sao_Paulo')
+        data_lancamento = data_lancamento.replace(tzinfo=fuso_brasilia).astimezone(timezone.utc)
+    except ValueError:
+        raise HTTPException(400, 'Data inválida. Use o formato YYYY-MM-DD HH:MM.')
+
+    agora = datetime.now(timezone.utc)
+
+    if data_lancamento > agora:
+        raise HTTPException(400, 'A data não pode ser no futuro.')
+
+    if data_lancamento < (agora - timedelta(hours = 48)):
+        raise HTTPException(400, 'Só é permitido lançar retroativamente até 48 horas atrás.')
+
+    if not schema.observacao or len(schema.observacao.strip()) < 5:
+        raise HTTPException(400, 'É obrigatório informar uma observação justificando o lançamento retroativo.')
+
+    servico = session.query(Servico).filter(Servico.id == schema.servico_id).first()
+    if not servico:
+        raise HTTPException(404, 'Serviço não encontrado.')
+
+    try:
+        # CRIA O ATENDIMENTO JÁ FINALIZADO
+        atendimento = Atendimento(
+            barbeiro_id = usuario.id,
+            status = 'FINALIZADO',
+            forma_pagamento = schema.forma_pagamento,
+            total = schema.valor,
+            data_fechamento = data_lancamento,
+            observacao = f'[RETROATIVO] {schema.observacao}'
+        )
+        session.add(atendimento)
+        session.flush()
+
+        # ADICIONA O ITEM (SERVICO) PARA MANTER O HISTORICO CORRETO
+        item = ItemAtendimento(
+            atendimento_id = atendimento.id,
+            tipo = 'SERVICO',
+            servico_id = servico.id,
+            quantidade = 1,
+            preco_unitario = schema.valor
+        )
+        session.add(item)
+        session.flush()
+
+        # GERA COMISSÃO (APENAS SERVICO)
+        barbeiro = session.query(Usuario).filter(Usuario.id == usuario.id).first()
+        percentual = barbeiro.percentual_comissao or 50.00
+        valor_comissao = (schema.valor * percentual) / 100
+
+        comissao = Comissao(
+            atendimento_id = atendimento.id,
+            barbeiro_id = barbeiro.id,
+            valor = valor_comissao,
+            percentual = percentual,
+        )
+        session.add(comissao)
+        session.commit()
+        session.refresh(atendimento)
+
+    except Exception:
+        session.rollback()
+        raise HTTPException(500, 'Erro ao criar atendimento retroativo.')
+    return montar_resposta_atendimento(atendimento)
+
 @roteador_atendimentos.get('/{id_atendimento}', response_model=AtendimentoResponseSchema)
 async def visualizar_atendimento(
     id_atendimento: int,
