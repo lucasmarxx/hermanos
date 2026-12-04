@@ -1,5 +1,7 @@
 import streamlit as st
 import requests
+import pandas as pd
+import plotly.express as px
 
 import datetime
 
@@ -73,6 +75,49 @@ def tela_login():
 
         st.caption(f'API: {API_URL}')
 
+### TELA: HISTORICO
+
+def tela_historico():
+    st.title('Histórico de Atendimentos')
+
+    data_filtro = st.date_input('Filtrar por data', value=None)
+    url = f'{API_URL}/atendimentos/historico'
+    if data_filtro:
+        url += f'?data={data_filtro.strftime("%Y-%m-%d")}'
+
+    r = requests.get(url, headers=headers_autenticados(), timeout=10)
+    if r.status_code != 200:
+        st.error(f'Erro ao carregar histórico: {r.json().get("detail", r.status_code)}')
+        return
+
+    atendimentos = r.json()
+
+    if not atendimentos:
+        st.info('Nenhum atendimento encontrado para este filtro.')
+        return
+
+## ESTEIRA DE HISTORICO
+    for a in atendimentos:
+        dt = datetime.datetime.fromisoformat(a['data_fechamento'].replace('Z', '+00:00'))
+        dt_formatada = dt.strftime('%d/%m/%Y às %H:%M')
+
+        tem_servico = any(item['tipo'] == 'SERVICO' for item in a['itens'])
+        icone = "✂️" if tem_servico else "🥤"
+
+        titulo = f'{icone} {dt_formatada} - {a.get("cliente_nome") or "Cliente Avulso"}'
+
+        with st.expander(titulo):
+            st.write(f'**Barbeiro ID:** {a["barbeiro_id"]}') # Idealmente, buscar o nome
+            st.write(f'**Total:** R${float(a["total"]):.2f}')
+            st.write(f'**Forma de Pagamento:** {a["forma_pagamento"]}')
+
+            if a.get('observacao'):
+                st.info(f'Obs: {a["observacao"]}')
+
+            st.markdown('**Itens:**')
+            for item in a['itens']:
+                nome_item = item.get('nome') or ('Serviço' if item['tipo'] == 'SERVICO' else 'Produto')
+                st.write(f'- {item["quantidade"]}x {nome_item} (R$ {float(item["preco_unitario"]):.2f})')
 
 ### TELA: RESUMO DO DIA
 
