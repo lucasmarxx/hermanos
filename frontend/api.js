@@ -59,7 +59,7 @@ async function fazerLogin(email, senha) {
 async function apiFetch(caminho, opcoes = {}) {
     const token = pegarToken();
     if (!token) {
-        window.location.href = '/login.html';
+        window.location.href = '/index.html';
         return null;
     }
 
@@ -74,7 +74,7 @@ async function apiFetch(caminho, opcoes = {}) {
     // Se token expirar, voltar p login
     if (response.status === 401) {
         limparSessao();
-        window.location.href = '/login.html';
+        window.location.href = '/index.html';
         return null;
     }
     
@@ -84,6 +84,6 @@ async function apiFetch(caminho, opcoes = {}) {
 // ------------------ PROTEÇÃO DE ROTAS ---------------------
 function exigirLogin() {
     if (!pegarToken()) {
-        window.location.href = '/login.html';
+        window.location.href = '/index.html';
     }
 }
