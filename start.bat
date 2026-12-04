@@ -1,0 +1,9 @@
+@echo off
+echo Iniciando Backend...
+start cmd /k "call .venv\Scripts\activate && uvicorn main:app --reload"
+
+echo Iniciando Frontend...
+start cmd /k "call .venv\Scripts\activate && python -m http.server 5500 --directory frontend"
+
+echo Iniciando Painel do Gerente...
+start cmd /k "call .venv\Scripts\activate && streamlit run painel_gerente/app.py"
