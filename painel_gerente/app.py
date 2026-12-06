@@ -12,6 +12,18 @@ st.set_page_config(
     page_icon = "💈",
     layout = 'wide',
 )
+st.markdown(
+    """
+    <style>
+        div[data-testid="stStatusWidget"] {
+            visibility: hidden;
+            height: 0%;
+            position: fixed;
+        }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 ### URL DA API - trocar para railway quando for p/ producao
 API_URL = st.secrets.get('API_URL', 'http://localhost:8000')
@@ -239,6 +251,37 @@ def tela_resumo():
             [{"Produto": p["nome"], "Estoque": p["estoque_atual"], "Mínimo": p["estoque_minimo"], "Preço Venda": f"R$ {float(p['preco_venda']):.2f}"} for p in dados["estoque"]],
             use_container_width=True
         )
+
+    st.divider()
+    st.subheader('➕ Repor Estoque Rápido')
+
+    if dados['estoque']:
+        ### CRIA DICT {NOME_PRODUTO: ID_PRODUTO} PARA O SELECTBOX
+        opcoes_produtos = {p['nome']: p['id'] for p in dados['estoque']}
+
+        col1, col2 = st.columns([3, 1])
+        with col1:
+            produto_selecionado = st.selectbox('Selecione um produto para repor:', list(opcoes_produtos.keys()))
+
+        with col2:
+            quantidade_repor = st.number_input('Qtd:', min_value=1, step=1)
+
+        if st.button('Confirmar Reposição', use_container_width=True):
+            produto_id = opcoes_produtos[produto_selecionado]
+
+            #requisicao para API do backend
+            resposta = requests.post(
+                f'{API_URL}/produtos/{produto_id}/repor',
+                json={'quantidade': quantidade_repor, 'motivo': 'REPOSICAO_PAINEL'},
+                headers=headers_autenticados()
+            )
+
+            if resposta.status_code == 200:
+                st.success(f'✅ {quantidade_repor} unidades de {produto_selecionado} adicionadas!')
+                st.cache_data.clear() #Limpar cache p atualizar tabela
+                st.rerun()
+            else:
+                st.error(f'Erro ao repor: {resposta.json().get("detail")}')
 
 ### TELA RANKING DE BARBEIROS
 
