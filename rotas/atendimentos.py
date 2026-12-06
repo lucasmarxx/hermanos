@@ -429,7 +429,9 @@ async def criar_atendimento_retroativo_composto(
 ):
     ## Validação de data
     try:
-        data_lancamento = datetime.strptime(schema.data_hora, '%d/%m/%Y %H:%M')
+        data_lancamento = datetime.strptime(schema.data_hora, '%d/%m/%Y')
+        data_lancamento = data_lancamento.replace(hour=12, minute=0, second=0)
+
         fuso_brasilia = zoneinfo.ZoneInfo('America/Sao_Paulo')
         data_lancamento = data_lancamento.replace(tzinfo=fuso_brasilia).astimezone(timezone.utc)
     except ValueError:
