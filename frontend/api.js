@@ -3,7 +3,7 @@
 const isLocal = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
 const API_URL = isLocal 
     ? "http://localhost:8000" 
-    : "https://hermanos-api.onrender.com/";
+    : "https://hermanos-api.onrender.com";
     
 // const API_URL = localStorage.getItem('api_url') || 'https://hermanos-api.onrender.com/';
 
