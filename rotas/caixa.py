@@ -5,7 +5,7 @@ from datetime import datetime, date, timezone
 from typing import Optional
 
 from dependencies import pegar_session, verificar_token, verificar_admin
-from models import Atendimento, Comissao, Usuario, Produto
+from models import Atendimento, Comissao, Usuario, Produto, MovimentoEstoque
 
 roteador_caixa = APIRouter(prefix='/caixa', tags = ['caixa'])
 
@@ -154,3 +154,51 @@ async def grafico_faturamento(
         {'data': str(r.dia), 'total': float(r.total)}
         for r in resultados
     ]
+
+@roteador_caixa.get('/custos')
+async def custos_do_periodo(
+    inicio: str, # YYYY-MM-DD
+    fim: str,
+    session: Session = Depends(pegar_session),
+    usuario: Usuario = Depends(verificar_admin),
+):
+    try:
+        data_inicio = datetime.strptime(inicio, '%Y-%m-%d').date()
+        data_fim = datetime.strptime(fim, '%Y-%m-%d').date()
+        inicio_dt = datetime.combine(data_inicio, datetime.min.time()).replace(tzinfo=timezone.utc)
+        fim_dt = datetime.combine(data_fim, datetime.max.time()).replace(tzinfo=timezone.utc)
+
+    except ValueError:
+        raise HTTPException(400, 'Datas inválidas. Use YYYY-MM-DD.')
+
+    # buscar todas ENTRADAS de estoque no periodo
+    movimentacoes = (
+        session.query(MovimentoEstoque)
+        .filter(
+            MovimentoEstoque.tipo == 'ENTRADA',
+            MovimentoEstoque.data >= inicio_dt,
+            MovimentoEstoque.data <= fim_dt,
+        ).all()
+    )
+
+    total_custo = 0
+    detalhes = []
+
+    for mov in movimentacoes:
+        produto = session.query(Produto).filter(Produto.id == mov.produto_id).first()
+        if produto and produto.preco_custo:
+            custo_item = float(produto.preco_custo) * mov.quantidade
+            total_custo += custo_item
+            detalhes.append({
+                'data': mov.data.strftime('%d/%m/%Y'),
+                'produto': produto.nome,
+                'quantidade': mov.quantidade,
+                'custo_unitario': float(produto.preco_custo),
+                'custo_total': custo_item
+            })
+
+    return {
+        'periodo': {'inicio': inicio, 'fim': fim},
+        'total_custo': total_custo,
+        'detalhes': detalhes
+    }
