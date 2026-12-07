@@ -107,6 +107,13 @@ def buscar_resumo_e_caixa(inicio_str, fim_str):
     }
 
 @st.cache_data(ttl=60)
+def buscar_custos(inicio_str, fim_str):
+    r = requests.get(f"{API_URL}/caixa/custos?inicio={inicio_str}&fim={fim_str}", headers=headers_autenticados())
+    if r.status_code == 200:
+        return r.json()
+    return None
+
+@st.cache_data(ttl=60)
 def buscar_historico():
     r = requests.get(f'{API_URL}/atendimentos/historico', headers=headers_autenticados(), timeout=10)
     if r.status_code == 200:
@@ -365,13 +372,8 @@ def tela_custos():
     inicio_str = inicio.strftime('%Y-%m-%d')
     fim_str = fim.strftime('%Y-%m-%d')
 
-    ### busca dados no backend
-    r = requests.get(f'{API_URL}/caixa/custos?inicio={inicio_str}&fim={fim_str}', headers=headers_autenticados())
-    if r.status_code != 200:
-        st.error('Erro ao carregar custos.')
-        return
+    dados = buscar_custos(inicio_str, fim_str)
 
-    dados = r.json()
 
     st.metric('Custo Total de Reposição no Período', f'R$ {dados['total_custo']:.2f}')
 
@@ -525,7 +527,7 @@ else:
         
         pagina = st.radio(
             'Navegação',
-            ['Resumo Financeiro', 'Histórico', 'Ranking', 'Estoque', 'Comissões'],
+            ['Resumo Financeiro', 'Histórico', 'Custos', 'Ranking', 'Estoque', 'Comissões'],
             label_visibility='collapsed',
         )
 
