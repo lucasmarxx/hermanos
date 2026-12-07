@@ -23,7 +23,8 @@ from schemas.atendimento import (
     VendaAvulsaSchema,
     RetroativoSchema,
     ItemRetroSchema,
-    RetroativoCompostoSchema
+    RetroativoCompostoSchema,
+    AdminLancamentoSchema
 )
 
 def montar_resposta_atendimento(atendimento) -> dict:
@@ -539,6 +540,106 @@ async def criar_atendimento_retroativo_composto(
         session.rollback()
         print(f'ERRO NO RETROATIVO: {e}')
         raise HTTPException(500, f'Erro ao criar atendimento retroativo composto. {str(e)}')
+
+    return montar_resposta_atendimento(atendimento)
+
+@roteador_atendimentos.post('/admin-lancamento', response_model=AtendimentoResponseSchema)
+async def admin_criar_lancamento_manual(
+    schema: AdminLancamentoSchema,
+    session: Session = Depends(pegar_session),
+    usuario: Usuario = Depends(verificar_admin) # só gerente, óbvio
+):
+    try:
+        data_lancamento = datetime.strptime(schema.data_hora, '%d/%m/%Y %H:%M')
+        fuso_brasilia = zoneinfo.ZoneInfo('America/Sao_Paulo')
+        data_lancamento = data_lancamento.replace(tzinfo=fuso_brasilia).astimezone(timezone.utc)
+    except ValueError:
+        raise HTTPException(400, 'Data inválida. Use o formato DD/MM/YYYY HH:MM.')
+
+    barbeiro = session.query(Usuario).filter(Usuario.id == schema.barbeiro_id).first()
+    if not barbeiro:
+        raise HTTPException(404, 'Barbeiro não encontrado.')
+
+    try:
+        atendimento = Atendimento(
+            barbeiro_id = schema.barbeiro_id,
+            status = 'FINALIZADO',
+            forma_pagamento = schema.forma_pagamento,
+            data_fechamento = data_lancamento,
+            observacao = f'[ADMIN] {schema.observacao}'
+        )
+        session.add(atendimento)
+        session.flush()
+
+        total_servicos = 0
+        total_geral = 0
+
+        for item_schema in schema.itens:
+            if item_schema.tipo == 'SERVICO':
+                servico = session.query(Servico).filter(Servico.id == item_schema.item_id).first()
+                if not servico:
+                    raise HTTPException(404, f'Serviço ID {item_schema.item_id} não encontrado.')
+
+                preco_servico = float(servico.preco)
+                novo_item = ItemAtendimento(
+                    atendimento_id = atendimento.id,
+                    tipo = 'SERVICO',
+                    servico_id = servico.id,
+                    quantidade = item_schema.quantidade,
+                    preco_unitario = servico.preco
+                )
+                total_servicos += preco_servico * item_schema.quantidade
+
+            elif item_schema.tipo == 'PRODUTO':
+                produto = session.query(Produto).filter(Produto.id == item_schema.item_id).first()
+                if not produto:
+                    raise HTTPException(404, f'Produto ID {item_schema.item_id} não encontrado.')
+
+                produto.estoque_atual -= item_schema.quantidade
+                mov = MovimentoEstoque(
+                    produto_id = produto.id,
+                    tipo = 'SAIDA',
+                    quantidade = item_schema.quantidade,
+                    motivo = 'VENDA_MANUAL_ADMIN',
+                    usuario_id = usuario.id
+                )
+                session.add(mov)
+
+                preco_produto = float(produto.preco_venda)
+                novo_item = ItemAtendimento(
+                    atendimento_id = atendimento.id,
+                    tipo='PRODUTO',
+                    produto_id = produto.id,
+                    quantidade = item_schema.quantidade,
+                    preco_unitario = produto.preco_venda
+                )
+                total_geral += preco_produto * item_schema.quantidade
+
+            session.add(novo_item)
+
+        atendimento.total = total_servicos + total_geral
+        session.flush()
+
+        percentual = float(barbeiro.percentual_comissao or 50.00)
+        valor_comissao = (total_servicos * percentual) / 100
+
+        comissao = Comissao(
+            atendimento_id=atendimento.id,
+            barbeiro_id=barbeiro.id,
+            valor=valor_comissao,
+            percentual=percentual,
+        )
+        session.add(comissao)
+        session.commit()
+        session.refresh(atendimento)
+
+    except HTTPException:
+        session.rollback()
+        raise
+
+    except Exception as e:
+        session.rollback()
+        raise HTTPException(500, f'Erro ao criar lançamento manual: {str(e)}')
 
     return montar_resposta_atendimento(atendimento)
 
