@@ -253,35 +253,100 @@ def tela_resumo():
         )
 
     st.divider()
-    st.subheader('➕ Repor Estoque Rápido')
+    st.header("⚙️ Gerenciamento do Catálogo")
 
-    if dados['estoque']:
-        ### CRIA DICT {NOME_PRODUTO: ID_PRODUTO} PARA O SELECTBOX
-        opcoes_produtos = {p['nome']: p['id'] for p in dados['estoque']}
+    col_serv, col_prod = st.columns(2)
 
-        col1, col2 = st.columns([3, 1])
-        with col1:
-            produto_selecionado = st.selectbox('Selecione um produto para repor:', list(opcoes_produtos.keys()))
+    # 1- cadastrar serviço
+    with col_serv:
+        st.subheader("✂️ Cadastrar Serviço")
+        nome_servico = st.text_input('Nome do Serviço: (Ex: Corte Degradê)')
+        preco_servico = st.number_input('Preço (R$)', min_value=1.0, step=1.0, format='%.2f')
+        submit_servico = st.form_submit_button('Adicionar Serviço', use_container_width=True)
 
-        with col2:
-            quantidade_repor = st.number_input('Qtd:', min_value=1, step=1)
-
-        if st.button('Confirmar Reposição', use_container_width=True):
-            produto_id = opcoes_produtos[produto_selecionado]
-
-            #requisicao para API do backend
+        if submit_servico and nome_servico:
             resposta = requests.post(
-                f'{API_URL}/produtos/{produto_id}/repor',
-                json={'quantidade': quantidade_repor, 'motivo': 'REPOSICAO_PAINEL'},
+                f'{API_URL}/servicos/',
+                json={'nome': nome_servico, 'preco': preco_servico},
                 headers=headers_autenticados()
             )
-
             if resposta.status_code == 200:
-                st.success(f'✅ {quantidade_repor} unidades de {produto_selecionado} adicionadas!')
-                st.cache_data.clear() #Limpar cache p atualizar tabela
+                st.success('Serviço cadastrado com sucesso!')
+                st.cache_data.clear()
                 st.rerun()
             else:
-                st.error(f'Erro ao repor: {resposta.json().get("detail")}')
+                st.error(f'Erro: {resposta.json().get("detail")}')
+
+    # 2- cadastrar produto
+    with col_prod:
+        st.subheader("🥤 Cadastrar Produto")
+        with st.form('form_novo_produto'):
+            nome_produto = st.text_input('Nome do Produto (Ex: Coca-Cola Lata)')
+
+            c1, c2 = st.columns(2)
+            with c1:
+                preco_custo = st.number_input('Custo (R$)', min_value = 0.0, step = 1.0, format="%.2f")
+            with c2:
+                preco_venda = st.number_input('Venda (R$)', min_value = 1.0, step = 1.0, format="%.2f")
+
+            c3, c4 = st.columns(2)
+            with c3:
+                estoque_inicial = st.number_input('Estoque Inicial', min_value = 0, step=1)
+            with c4:
+                estoque_minimo = st.number_input('Estoque Mínimo', min_value = 1, step = 1, value = 3)
+
+            submit_produto = st.form_submit_button('Adicionar Produto', use_container_width=True)
+
+            if submit_produto and nome_produto:
+                resposta = requests.post(
+                    f'{API_URL}/produtos/',
+                    json={
+                        'nome': nome_produto,
+                        'preco_custo': preco_custo,
+                        'preco_venda': preco_venda,
+                        'estoque_atual': estoque_inicial,
+                        'estoque_minimo': estoque_minimo
+                    },
+                    headers=headers_autenticados()
+                )
+                if resposta.status_code == 200:
+                    st.success('Produto Cadastrado com sucesso!')
+                    st.cache_data.clear()
+                    st.rerun()
+                else:
+                    st.error(f'Erro: {resposta.json().get("detail")}')
+
+    # 3- repor estoque
+    st.divider()
+    st.subheader("📦 Repor Estoque de Produto Existente")
+
+    if dados['estoque']:
+        opcoes_produtos = {p['nome']: p['id'] for p in dados['estoque']}
+
+        c5, c6, c7 = st.columns([2, 1, 1])
+        with c5:
+            produto_selecionado = st.selectbox('Selecione o produto:', list(opcoes_produtos.keys()))
+        with c6:
+            quantidade_repor = st.number_input('Qtd:', min_value =1, step=1)
+        with c7:
+            st.write('') # pulando linha
+            st.write('')
+
+            if st.button('Repor', use_container_width=True):
+                produto_id = opcoes_produtos[produto_selecionado]
+                resposta = requests.post(
+                    f'{API_URL}/produtos/{produto_id}/repor',
+                    json = {'quantidade': quantidade_repor, 'motivo': 'REPOSICAO_PAINEL'},
+                    headers=headers_autenticados()
+                )
+                if resposta.status_code == 200:
+                    st.success('Estoque atualizado!')
+                    st.cache_data.clear()
+                    st.rerun()
+                else:
+                    st.error('Erro ao repor.')
+    else:
+        st.info('Nenhum produto cadastrado para repor.')
 
 ### TELA RANKING DE BARBEIROS
 
