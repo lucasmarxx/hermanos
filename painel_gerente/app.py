@@ -348,6 +348,49 @@ def tela_resumo():
     else:
         st.info('Nenhum produto cadastrado para repor.')
 
+### TELA CUSTOS
+def tela_custos():
+    st.title("Relatório de Custos")
+
+    col1, col2 = st.columns(2)
+    with col1:
+        inicio = st.date_input('Data Inicial', datetime.date.today().replace(day=1)) # padrão primeiro dia do mes
+    with col2:
+        fim = st.date_input('Data Final', datetime.date.today())
+
+    if inicio > fim:
+        st.error('Data inicial maior que a data final.')
+        return
+
+    inicio_str = inicio.strftime('%Y-%m-%d')
+    fim_str = fim.strftime('%Y-%m-%d')
+
+    ### busca dados no backend
+    r = requests.get(f'{API_URL}/caixa/custos?inicio={inicio_str}&fim={fim_str}', headers=headers_autenticados())
+    if r.status_code != 200:
+        st.error('Erro ao carregar custos.')
+        return
+
+    dados = r.json()
+
+    st.metric('Custo Total de Reposição no Período', f'R$ {dados['total_custo']:.2f}')
+
+    st.divider()
+    st.subheader('Histórico de Compras/Entradas')
+
+    if dados['detalhes']:
+        st.table([
+            {
+                'Data': d['data'],
+                'Produto': d['produto'],
+                'Qtd': d['quantidade'],
+                'Custo Unitário': f'R$ {d["custo_unitario"]:.2f}',
+                'Custo Total': f'R$ {d["custo_total"]:.2f}'
+            } for d in dados['detalhes']
+        ])
+    else:
+        st.info('Nenhuma entrada de estoque com custo registrado neste período.')
+
 ### TELA RANKING DE BARBEIROS
 
 def tela_ranking():
@@ -505,3 +548,5 @@ else:
         tela_estoque()
     elif pagina == 'Comissões':
         tela_comissoes()
+    elif pagina == "Custos":
+        tela_custos()
