@@ -383,38 +383,71 @@
         });
             console.log("Script do retroativo carregado!");
             document.getElementById("btn-retroativo").addEventListener("click", async () => {
-                alert("⚠️ ATENÇÃO: Limite de 48h. Use o formato: S1 (Serviço ID 1) ou P2 (Produto ID 2).");
+                alert("⚠️ ATENÇÃO: Limite de 48h. O sistema salvará o horário ao meio-dia.");
                 
-                const dataHora = prompt("Data e Hora (Ex: 04/12/2026):");
-                if (!dataHora) return;
+                const dataStr = prompt("Data do atendimento (Ex: 04/12/2026):");
+                if (!dataStr) return;
 
                 try {
-                    // Busca serviços e produtos
-                    const [resServ, resProd] = await Promise.all([
-                        apiFetch("/servicos/"), apiFetch("/produtos/")
-                    ]);
+                    // Busca os serviços e produtos para montar os menus
+                    const [resServ, resProd] = await Promise.all([apiFetch("/servicos/"), apiFetch("/produtos/")]);
                     const servicos = await resServ.json();
                     const produtos = await resProd.json();
 
-                    // Monta o guia de IDs
-                    let guia = "IDs disponíveis:\n";
-                    guia += "--- SERVIÇOS ---\n";
-                    servicos.forEach(s => guia += `S${s.id} - ${s.nome} (R$ ${parseFloat(s.preco).toFixed(2)})\n`);
-                    guia += "--- PRODUTOS ---\n";
-                    produtos.forEach(p => guia += `P${p.id} - ${p.nome} (R$ ${parseFloat(p.preco_venda).toFixed(2)})\n`);
-                    
-                    alert(guia); // Mostra a lista pro barbeiro consultar
+                    const itens = [];
+                    let adicionando = true;
 
-                    const itensStr = prompt("Digite os itens (Ex: S1, P2, S3):");
-                    if (!itensStr) return;
+                    while (adicionando) {
+                        const tipoItem = prompt("O que você quer lançar agora?\n1 - Serviço (Corte, Barba...)\n2 - Produto (Bebida...)\n\nDigite 1 ou 2 (ou deixe em branco e aperte OK para finalizar):");
+                        
+                        if (!tipoItem) break; // Sai do loop se deixar em branco
 
-                    // Converte "S1, P2" em [{tipo: "SERVICO", item_id: 1}, {tipo: "PRODUTO", item_id: 2}]
-                    const itens = itensStr.split(',').map(s => {
-                        s = s.trim().toUpperCase();
-                        if (s.startsWith("S")) return { tipo: "SERVICO", item_id: parseInt(s.substring(1)), quantidade: 1 };
-                        if (s.startsWith("P")) return { tipo: "PRODUTO", item_id: parseInt(s.substring(1)), quantidade: 1 };
-                        throw new Error("Formato inválido. Use S para serviço e P para produto.");
-                    });
+                        let lista = tipoItem === "1" ? servicos : (tipoItem === "2" ? produtos : null);
+                        
+                        if (!lista) {
+                            alert("Opção inválida. Digite 1 ou 2.");
+                            continue;
+                        }
+
+                        if (lista.length === 0) {
+                            alert("Nenhum item cadastrado nesta categoria.");
+                            continue;
+                        }
+
+                        // Monta o texto com os nomes e IDs
+                        let textoOpcoes = "Escolha o ID do item:\n";
+                        lista.forEach(i => {
+                            const preco = tipoItem === "1" ? i.preco : i.preco_venda;
+                            textoOpcoes += `[${i.id}] - ${i.nome} (R$ ${parseFloat(preco).toFixed(2)})\n`;
+                        });
+
+                        const idStr = prompt(textoOpcoes);
+                        if (!idStr) continue;
+
+                        const itemId = parseInt(idStr);
+                        const itemEncontrado = lista.find(i => i.id === itemId);
+
+                        if (!itemEncontrado) {
+                            alert("ID não encontrado. Tente novamente.");
+                            continue;
+                        }
+
+                        const qtdStr = prompt(`Quantas unidades de ${itemEncontrado.nome}?`, "1");
+                        const quantidade = parseInt(qtdStr) || 1;
+
+                        itens.push({
+                            tipo: tipoItem === "1" ? "SERVICO" : "PRODUTO",
+                            item_id: itemId,
+                            quantidade: quantidade
+                        });
+                        
+                        alert(`✅ ${quantidade}x ${itemEncontrado.nome} adicionado à lista!`);
+                    }
+
+                    if (itens.length === 0) {
+                        alert("Nenhum item adicionado. Operação cancelada.");
+                        return;
+                    }
 
                     const pagamento = prompt("Forma de pagamento (DINHEIRO, PIX, DEBITO, CREDITO):").toUpperCase();
                     const observacao = prompt("Justificativa (Obrigatório):");
@@ -422,7 +455,7 @@
                     const response = await apiFetch("/atendimentos/retroativo-composto", {
                         method: "POST",
                         body: JSON.stringify({
-                            data_hora: dataHora,
+                            data_hora: dataStr,
                             forma_pagamento: pagamento,
                             observacao: observacao,
                             itens: itens
@@ -430,14 +463,14 @@
                     });
 
                     if (response && response.ok) {
-                        alert("✅ Atendimento retroativo composto registrado!");
+                        alert("✅ Atendimento retroativo registrado com sucesso!");
                         await carregarComandas(); 
                     } else {
                         const erro = await response.json();
                         alert("❌ Erro: " + erro.detail);
                     }
                 } catch (err) {
-                    alert("❌ " + err.message);
+                    alert("❌ Erro de conexão: " + err.message);
                 }
             });
         // ===== ADICIONAR BEBIDA =====
