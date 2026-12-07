@@ -1,6 +1,6 @@
 from datetime import datetime
 from decimal import Decimal
-from typing import Optional
+from typing import Optional, List
 
 from pydantic import BaseModel, ConfigDict
 
@@ -64,3 +64,10 @@ class RetroativoCompostoSchema(BaseModel):
     forma_pagamento: str
     observacao: str
     itens: list[ItemRetroSchema]
+
+class AdminLancamentoSchema(BaseModel):
+    barbeiro_id: int
+    data_hora: str # Formato DD/MM/YYYY HH:MM
+    forma_pagamento: str
+    observacao: Optional[str] = 'Lançamento manual via painel'
+    itens: List[ItemRetroSchema] # Reutiliza o schema de itens do retroativo
