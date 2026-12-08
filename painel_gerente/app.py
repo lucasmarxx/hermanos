@@ -355,6 +355,90 @@ def tela_resumo():
     else:
         st.info('Nenhum produto cadastrado para repor.')
 
+### TELA LANÇAMENTO MANUAL
+def tela_lancamento_manual():
+    st.title('📝 Lançamento Manual (Gerente)')
+    st.info('Use esta tela para lançar atendimentos esquecidos ou corrigir erros.')
+
+    #1- busca barbeiro
+    r_usuarios = requests.get(f'{API_URL}/usuarios/', headers=headers_autenticados())
+    if r_usuarios.status_code != 200:
+        st.error('Erro ao carregar lista de barbeiros.')
+        return
+
+    barbeiros = r_usuarios.json()
+    mapa_barbeiros = {b['nome']: b['id'] for b in barbeiros}
+
+    #2- formulario principal
+    with st.form('form_lancamento_admin'):
+        col1, col2, col3 = st.columns(3)
+        with col1:
+            barbeiro_nome = st.selectbox('Barbeiro', list(mapa_barbeiros.keys()))
+        with col2:
+            data_lanc = st.date_input('Data do Atendimento')
+        with col3:
+            hora_lanc = st.time_input('Hora do Atendimento')
+
+        forma_pagamento = st.selectbox('Forma de Pagamento', ['DINHEIRO', 'PIX', 'DEBITO', 'CREDITO'])
+        observacao = st.text_input('Observação (Justificativa)', value='Correção de lançamento')
+
+        st.subheader('Itens do Atendimento')
+
+        ## Para simplificar, é permitido lançar 1 serviço e 1 produto por vez
+        ## se precisar de mais, pode lançar de novo
+        col_serv, col_prod = st.columns(2)
+
+        with col_serv:
+            r_servicos = requests.get(f'{API_URL}/servicos/', headers=headers_autenticados())
+            servicos = r_servicos.json() if r_servicos.status_code == 200 else []
+            servico_selecionado = st.selectbox('Serviço (opcional)', ['Nenhum'] + [s['nome'] for s in servicos])
+
+        with col_prod:
+            r_produtos = requests.get(f'{API_URL}/produtos/', headers=headers_autenticados())
+            produtos = r_produtos.json() if r_produtos.status_code == 200 else []
+            produto_selecionado = st.selectbox('Produto (opcional)', ['Nenhum'] + [p['nome'] for p in produtos])
+
+        submit = st.form_submit_button('Salvar Lançamento', use_container_width=True)
+
+    if submit:
+        itens = []
+
+        if servico_selecionado != 'Nenhum':
+            servico_id = next(s['id'] for s in servicos if s['nome'] == servico_selecionado)
+            itens.append({'tipo': 'SERVICO', 'item_id': servico_id, 'quantidade': 1})
+
+        if produto_selecionado != 'Nenhum':
+            produto_id = next(p['id'] for p in produtos if p['nome'] == produto_selecionado)
+            itens.append({'tipo': 'PRODUTO', 'item_id': produto_id, 'quantidade': 1})
+
+        if not itens:
+            st.warning('Selecione pelo menos um serviço ou produto.')
+            return
+
+        ## monta data completa
+        data_hora_str = f'{data_lanc.strftime("%d/%m/%Y")} {hora_lanc.strftime("%H:%M")}'
+
+        payload = {
+            'barbeiro_id': mapa_barbeiros[barbeiro_nome],
+            'data_hora': data_hora_str,
+            'forma_pagamento': forma_pagamento,
+            'observacao': observacao,
+            'itens': itens
+        }
+
+        resposta = requests.post(
+            f'{API_URL}/atendimentos/admin-lancamento',
+            json = payload,
+            headers=headers_autenticados()
+        )
+
+        if resposta.status_code == 200:
+            st.success('✅ Lançamento realizado com sucesso!')
+            st.cache_data.clear()
+
+        else:
+            st.error(f'Erro: {resposta.json().get("detail")}')
+
 ### TELA CUSTOS
 def tela_custos():
     st.title("Relatório de Custos")
@@ -527,7 +611,7 @@ else:
         
         pagina = st.radio(
             'Navegação',
-            ['Resumo Financeiro', 'Histórico', 'Custos', 'Ranking', 'Estoque', 'Comissões'],
+            ['Resumo Financeiro', 'Histórico', 'Lançamento Manual', 'Custos', 'Ranking', 'Estoque', 'Comissões'],
             label_visibility='collapsed',
         )
 
@@ -552,3 +636,5 @@ else:
         tela_comissoes()
     elif pagina == "Custos":
         tela_custos()
+    elif pagina == 'Lançamento Manual':
+        tela_lancamento_manual()
