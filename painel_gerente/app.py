@@ -92,13 +92,13 @@ def tela_login():
 @st.cache_data(ttl=60)
 def buscar_resumo_e_caixa(inicio_str, fim_str):
     # buscar dados do periodo
-    r_periodo = requests.get(f'{API_URL}/caixa/periodo?inicio={inicio_str}&fim={fim_str}', headers=headers_autenticados(), timeout=10)
+    r_periodo = requests.get(f'{API_URL}/caixa/periodo?inicio={inicio_str}&fim={fim_str}', headers=headers_autenticados(), timeout=60)
 
     # buscar dados do grafico
-    r_grafico = requests.get(f'{API_URL}/caixa/grafico?inicio={inicio_str}&fim={fim_str}', headers=headers_autenticados(), timeout=10)
+    r_grafico = requests.get(f'{API_URL}/caixa/grafico?inicio={inicio_str}&fim={fim_str}', headers=headers_autenticados(), timeout=60)
 
     # buscar estoque completo
-    r_estoque = requests.get(f'{API_URL}/produtos/', headers=headers_autenticados(), timeout=10)
+    r_estoque = requests.get(f'{API_URL}/produtos/', headers=headers_autenticados(), timeout=60)
 
     return {
         'caixa': r_periodo.json() if r_periodo.status_code == 200 else None,
@@ -115,7 +115,7 @@ def buscar_custos(inicio_str, fim_str):
 
 @st.cache_data(ttl=60)
 def buscar_historico():
-    r = requests.get(f'{API_URL}/atendimentos/historico', headers=headers_autenticados(), timeout=10)
+    r = requests.get(f'{API_URL}/atendimentos/historico', headers=headers_autenticados(), timeout=60)
     if r.status_code == 200:
         return r.json()
     return None
@@ -488,7 +488,7 @@ def tela_ranking():
     r = requests.get(
         f'{API_URL}/dashboard/ranking-barbeiros',
         headers=headers_autenticados(),
-        timeout=10,
+        timeout=60,
     )
 
     if r.status_code != 200:
@@ -521,7 +521,7 @@ def tela_estoque():
     r = requests.get(
         f'{API_URL}/produtos/alertas',
         headers=headers_autenticados(),
-        timeout=10,
+        timeout=60,
     )
     if r.status_code != 200:
         st.error(f'Erro ao carregar estoque: {r.json().get('detail', r.status_code)}')
@@ -551,7 +551,7 @@ def tela_comissoes():
     r = requests.get(
         f'{API_URL}/dashboard/ranking-barbeiros',
         headers=headers_autenticados(),
-        timeout=10,
+        timeout=60,
     )
 
     if r.status_code != 200:
@@ -569,7 +569,7 @@ def tela_comissoes():
             r_com = requests.get(
                 f'{API_URL}/comissoes/barbeiro/{barbeiro['barbeiro_id']}',
                 headers=headers_autenticados(),
-                timeout=10,
+                timeout=60,
             )
             if r_com.status_code != 200:
                 st.error(f'Erro ao carregar comissões: {r_com.json().get('detail', r_com.status_code)}')
@@ -589,7 +589,7 @@ def tela_comissoes():
                     r_pagar = requests.post(
                         f'{API_URL}/comissoes/barbeiro/{barbeiro['barbeiro_id']}/pagar',
                         headers=headers_autenticados(),
-                        timeout=10,
+                        timeout=60,
                     )
                     if r_pagar.status_code == 200:
                         st.success(f'{r_pagar.json()['qtd_paga']} comissões pagas!')
