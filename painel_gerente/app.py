@@ -456,7 +456,28 @@ def tela_estoque():
 
     st.divider()
     st.header("⚙️ Gerenciamento")
+    # Formulário de Cadastrar SERVIÇO
+    st.subheader("✂️ Cadastrar Serviço")
+    with st.form("form_novo_servico"):
+        nome_servico = st.text_input("Nome do Serviço (Ex: Corte Degradê)")
+        preco_servico = st.number_input("Preço (R$)", min_value=1.0, step=1.0, format="%.2f")
+        submit_servico = st.form_submit_button("Adicionar Serviço", use_container_width=True)
+
+        if submit_servico and nome_servico:
+            resposta = requests.post(
+                f"{API_URL}/servicos/",
+                json={"nome": nome_servico, "preco": preco_servico},
+                headers=headers_autenticados(),
+                timeout=60
+            )
+            if resposta.status_code == 200:
+                st.success("Serviço cadastrado com sucesso!")
+                st.cache_data.clear()
+                st.rerun()
+            else:
+                st.error(f"Erro: {resposta.json().get('detail')}")
     
+    st.divider() # Linha separadora entre serviço e produto
     # 4. Formulário de Cadastrar Produto (que você recortou do Resumo)
     st.subheader("🥤 Cadastrar Produto")
     with st.form("form_novo_produto"):
