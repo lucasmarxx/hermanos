@@ -429,7 +429,7 @@ def tela_ranking():
 ### TELA ALERTAS DE ESTOQUE
 
 def tela_estoque():
-    st.title("📦 Gestão de Estoque")
+    st.title("💈 Estoque & Serviços")
     
     # 1. Pega as datas de hoje
     hoje = datetime.date.today()
@@ -617,7 +617,7 @@ else:
         
         pagina = st.radio(
             'Navegação',
-            ['Resumo Financeiro', 'Histórico', 'Lançamento Manual', 'Custos', 'Ranking', 'Estoque', 'Comissões'],
+            ['Resumo Financeiro', 'Histórico', 'Lançamento Manual', 'Custos', 'Ranking', 'Estoque & Serviços', 'Comissões'],
             label_visibility='collapsed',
         )
 
@@ -636,7 +636,7 @@ else:
         tela_historico()
     elif pagina == 'Ranking':
         tela_ranking()
-    elif pagina == 'Estoque':
+    elif pagina == 'Estoque & Serviços':
         tela_estoque()
     elif pagina == 'Comissões':
         tela_comissoes()
