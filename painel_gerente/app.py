@@ -5,6 +5,11 @@ import plotly.express as px
 import zoneinfo
 import datetime
 
+try:
+    requests.get(API_URL, timeout=60)
+except:
+    pass
+
 ### CONFIG
 
 st.set_page_config(
