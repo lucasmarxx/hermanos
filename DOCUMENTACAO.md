@@ -26,7 +26,7 @@ O banco de dados foi modelado para suportar integridade referencial e auditoria.
 - **Soft Delete:** Produtos e Serviços nunca são deletados do banco, apenas marcados com `ativo=False`, para não quebrar o histórico de atendimentos passados.
 
 ## Testes Automatizados
-O projeto conta com uma suíte de testes (`pytest`) cobrindo os fluxos principais:
+O projeto conta com um bocado de testes (`pytest`) cobrindo os fluxos principais:
 - Autenticação e criação de usuário.
 - Cálculo de comissão (apenas serviços).
 - Baixa de estoque e validação de estoque zerado.
