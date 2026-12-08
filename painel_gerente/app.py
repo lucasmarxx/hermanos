@@ -431,7 +431,7 @@ def tela_ranking():
 def tela_estoque():
     st.title("📦 Gestão de Estoque")
     
-    # 1. Pega as datas de hoje (para não dar erro na função de busca)
+    # 1. Pega as datas de hoje
     hoje = datetime.date.today()
     inicio_str = hoje.strftime("%Y-%m-%d")
     fim_str = hoje.strftime("%Y-%m-%d")
@@ -439,19 +439,21 @@ def tela_estoque():
     # 2. Busca os dados usando a função com cache
     dados = buscar_resumo_e_caixa(inicio_str, fim_str)
     
-    if not dados or not dados.get("estoque"):
-        st.info("Nenhum produto cadastrado no sistema.")
-        return
-        
-    produtos = dados["estoque"]
+    # Pega a lista de produtos (se não houver, vira uma lista vazia)
+    produtos = dados.get("estoque") if dados else []
+    if not produtos:
+        produtos = []
     
-    # 3. Tabela de produtos
-    st.subheader("Produtos Cadastrados")
-    st.dataframe(
-        [{"Produto": p["nome"], "Estoque": p["estoque_atual"], "Mínimo": p["estoque_minimo"], "Preço Venda": f"R$ {float(p['preco_venda']):.2f}"} for p in produtos],
-        use_container_width=True
-    )
-    
+    # 3. Tabela de produtos (só mostra a tabela se tiver produtos)
+    if len(produtos) > 0:
+        st.subheader("Produtos Cadastrados")
+        st.dataframe(
+            [{"Produto": p["nome"], "Estoque": p["estoque_atual"], "Mínimo": p["estoque_minimo"], "Preço Venda": f"R$ {float(p['preco_venda']):.2f}"} for p in produtos],
+            use_container_width=True
+        )
+    else:
+        st.info("Nenhum produto cadastrado no sistema. Use o formulário abaixo para adicionar o primeiro!")
+
     st.divider()
     st.header("⚙️ Gerenciamento")
     
