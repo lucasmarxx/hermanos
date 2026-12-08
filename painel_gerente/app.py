@@ -181,8 +181,9 @@ def tela_historico():
 
                 obs = a.get('observacao') or ''
                 is_retroativo = '[RETROATIVO]' in obs
+                is_admin = '[ADMIN]' in obs
 
-                alerta = ' ⚠️' if is_retroativo else ''
+                alerta = ' ⚠️' if is_retroativo else (' 👑' if is_admin else '')
                 titulo = f'{icone}{alerta} {dt_formatada} - {a.get("cliente_nome") or "Cliente Avulso"}'
 
                 with st.expander(titulo):
@@ -198,6 +199,7 @@ def tela_historico():
                     for item in a['itens']:
                         nome_item = item.get('nome') or ('Serviço' if item['tipo'] == 'SERVICO' else 'Produto')
                         st.write(f'- {item["quantidade"]}x {nome_item} (R$ {float(item["preco_unitario"]):.2f})')
+            
 
 ### TELA: RESUMO DO DIA
 
