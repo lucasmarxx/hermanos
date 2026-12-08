@@ -42,18 +42,14 @@
 
         </form>
 
-        <!-- Link para API -->
-        <p class="text-center text-neutral-600 text-xs mt-4">
-            API: <span id="api-url-display" class="font-mono"></span>
+                <!-- Link para cadastrar -->
+        <p class="text-center text-neutral-400 text-sm mt-4">
+            Não tem conta? <a href="cadastro.html" class="text-yellow-500 hover:underline">Cadastre-se</a>
         </p>
-
     </div>
 
     <script src="api.js"></script>
     <script>
-        // Mostra qual API está sendo usada (útil pra debugar)
-        document.getElementById("api-url-display").textContent = API_URL;
-
         const form = document.getElementById("form-login");
         const botao = document.getElementById("btn-login");
         const erroBox = document.getElementById("erro");

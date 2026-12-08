@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cadastro — Barbearia Hermanos</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-neutral-950 min-h-screen flex items-center justify-center p-4 text-white">
+
+    <div class="w-full max-w-sm">
+        <div class="text-center mb-8">
+            <h1 class="text-3xl font-bold text-yellow-500">💈 Hermanos</h1>
+            <p class="text-neutral-400 text-sm mt-1">Criar Conta de Barbeiro</p>
+        </div>
+
+        <form id="form-cadastro" class="bg-neutral-900 p-6 rounded-2xl border border-neutral-800 space-y-4">
+            <div>
+                <label class="block text-sm text-neutral-300 mb-1">Nome Completo</label>
+                <input type="text" id="nome" required
+                    class="w-full px-4 py-3 bg-neutral-800 text-white rounded-lg border border-neutral-700 focus:border-yellow-500 focus:outline-none"
+                    placeholder="Seu nome">
+            </div>
+
+            <div>
+                <label class="block text-sm text-neutral-300 mb-1">Email</label>
+                <input type="email" id="email" required
+                    class="w-full px-4 py-3 bg-neutral-800 text-white rounded-lg border border-neutral-700 focus:border-yellow-500 focus:outline-none"
+                    placeholder="seu@email.com">
+            </div>
+
+            <div>
+                <label class="block text-sm text-neutral-300 mb-1">Senha</label>
+                <input type="password" id="senha" required
+                    class="w-full px-4 py-3 bg-neutral-800 text-white rounded-lg border border-neutral-700 focus:border-yellow-500 focus:outline-none"
+                    placeholder="••••••••">
+            </div>
+
+            <div id="erro" class="hidden bg-red-900/50 text-red-300 text-sm p-3 rounded-lg border border-red-800"></div>
+            <div id="sucesso" class="hidden bg-green-900/50 text-green-300 text-sm p-3 rounded-lg border border-green-800"></div>
+
+            <button type="submit" id="btn-cadastrar"
+                class="w-full py-3 bg-yellow-500 hover:bg-yellow-600 text-neutral-950 font-bold rounded-lg transition disabled:opacity-50">
+                Cadastrar
+            </button>
+        </form>
+
+        <p class="text-center text-neutral-400 text-sm mt-4">
+            Já tem conta? <a href="index.html" class="text-yellow-500 hover:underline">Faça login</a>
+        </p>
+    </div>
+
+    <script src="api.js"></script>
+    <script>
+        const form = document.getElementById("form-cadastro");
+        const botao = document.getElementById("btn-cadastrar");
+        const erroBox = document.getElementById("erro");
+        const sucessoBox = document.getElementById("sucesso");
+
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            botao.disabled = true;
+            botao.textContent = "Cadastrando...";
+            erroBox.classList.add("hidden");
+            sucessoBox.classList.add("hidden");
+
+            const nome = document.getElementById("nome").value.trim();
+            const email = document.getElementById("email").value.trim();
+            const senha = document.getElementById("senha").value;
+
+            try {
+                // Chama a rota de criar_conta do backend
+                const response = await fetch(`${API_URL}/autenticacao/criar_conta`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ nome, email, senha }),
+                });
+
+                if (!response.ok) {
+                    const erro = await response.json().catch(() => ({}));
+                    throw new Error(erro.detail || "Erro ao criar conta");
+                }
+
+                sucessoBox.textContent = "Conta criada com sucesso! Redirecionando para o login...";
+                sucessoBox.classList.remove("hidden");
+                
+                // Espera 2 segundos e volta para o login
+                setTimeout(() => {
+                    window.location.href = "index.html";
+                }, 2000);
+
+            } catch (err) {
+                erroBox.textContent = err.message;
+                erroBox.classList.remove("hidden");
+            } finally {
+                botao.disabled = false;
+                botao.textContent = "Cadastrar";
+            }
+        });
+    </script>
+</body>
+</html>
