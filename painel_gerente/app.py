@@ -5,10 +5,6 @@ import plotly.express as px
 import zoneinfo
 import datetime
 
-try:
-    requests.get(API_URL, timeout=60)
-except:
-    pass
 
 ### CONFIG
 
@@ -33,6 +29,10 @@ st.markdown(
 ### URL DA API - trocar para railway quando for p/ producao
 API_URL = st.secrets.get('API_URL', 'http://localhost:8000')
 
+try:
+    requests.get(API_URL, timeout=60)
+except:
+    pass
 ### SESSAO (LOGIN)
 
 if 'token' not in st.session_state:
