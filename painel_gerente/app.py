@@ -90,7 +90,7 @@ def tela_login():
                 else:
                     st.error(mensagem)
 
-        st.caption(f'API: {API_URL}')
+        # st.caption(f'API: {API_URL}')  ## não necessário.
 
 ### TELA: HISTORICO
 ### funções de busca com cache (para o painel ser mais agil)
