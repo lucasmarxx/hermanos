@@ -5,7 +5,8 @@ from datetime import datetime, date, timezone
 from typing import Optional
 
 from dependencies import pegar_session, verificar_token, verificar_admin
-from models import Atendimento, Comissao, Usuario, Produto, MovimentoEstoque
+from models import Atendimento, Comissao, Usuario, Produto, MovimentoEstoque, Despesa
+from schemas.caixa import DespesaCreateSchema, DespesaResponseSchema
 
 roteador_caixa = APIRouter(prefix='/caixa', tags = ['caixa'])
 
@@ -181,15 +182,15 @@ async def custos_do_periodo(
         ).all()
     )
 
-    total_custo = 0
-    detalhes = []
+    total_custo_estoque = 0
+    detalhes_estoque = []
 
     for mov in movimentacoes:
         produto = session.query(Produto).filter(Produto.id == mov.produto_id).first()
         if produto and produto.preco_custo:
             custo_item = float(produto.preco_custo) * mov.quantidade
-            total_custo += custo_item
-            detalhes.append({
+            total_custo_estoque += custo_item
+            detalhes_estoque.append({
                 'data': mov.data.strftime('%d/%m/%Y'),
                 'produto': produto.nome,
                 'quantidade': mov.quantidade,
@@ -197,8 +198,71 @@ async def custos_do_periodo(
                 'custo_total': custo_item
             })
 
+    despesas = (
+        session.query(Despesa)
+        .filter(
+            Despesa.data_despesa >= inicio_dt,
+            Despesa.data_despesa <= fim_dt,
+        ).all()
+    )
+
+    total_despesas_operacionais = sum(float(d.valor) for d in despesas)
+
+    detalhes_despesas = [{
+        'data': d.data_despesa.strftime('%d/%m/%Y'),
+        'descricao': d.descricao,
+        'categoria': d.categoria,
+        'valor': float(d.valor)
+    } for d in despesas]
+
+    total_geral = total_custo_estoque + total_despesas_operacionais
+
     return {
         'periodo': {'inicio': inicio, 'fim': fim},
-        'total_custo': total_custo,
-        'detalhes': detalhes
+        'total_custo_estoque': total_custo_estoque,
+        'total_despesas_operacionais': total_despesas_operacionais,
+        'total_geral': total_geral,
+        'detalhes_estoque': detalhes_estoque,
+        'detalhes_despesas': detalhes_despesas
     }
+
+@roteador_caixa.post('/despesas', response_model=DespesaResponseSchema)
+async def criar_despesa(
+    schema: DespesaCreateSchema,
+    session: Session = Depends(pegar_session),
+    usuario: Usuario = Depends(verificar_admin),
+):
+    nova = Despesa(
+        descricao = schema.descricao,
+        categoria = schema.categoria,
+        valor = schema.valor,
+        data_despesa = schema.data_despesa or datetime.now(timezone.utc),
+        usuario_id = usuario.id
+    )
+    session.add(nova)
+    session.commit()
+    session.refresh(nova)
+    return nova
+
+@roteador_caixa.get('/despesas')
+async def listar_despesas(
+    inicio: str,
+    fim: str,
+    session: Session = Depends(pegar_session),
+    usuario: Usuario = Depends(verificar_admin),
+):
+    try:
+        data_inicio = datetime.strptime(inicio, '%Y-%m-%d').date()
+        data_fim = datetime.strptime(fim, '%Y-%m-%d').date()
+        inicio_dt = datetime.combine(data_inicio, datetime.min.time()).replace(tzinfo=timezone.utc)
+        fim_dt = datetime.combine(data_fim, datetime.max.time()).replace(tzinfo=timezone.utc)
+
+    except ValueError:
+        raise HTTPException(400, 'Datas inválidas.')
+
+    despesas = session.query(Despesa).filter(
+        Despesa.data_despesa >= inicio_dt,
+        Despesa.data_despesa <= fim_dt
+    ).order_by(Despesa.data_despesa.desc()).all()
+
+    return despesas

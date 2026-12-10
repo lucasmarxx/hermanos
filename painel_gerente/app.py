@@ -354,7 +354,7 @@ def tela_lancamento_manual():
 
 ### TELA CUSTOS
 def tela_custos():
-    st.title("Relatório de Custos")
+    st.title("Relatório de Custos e Despesas")
 
     col1, col2 = st.columns(2)
     with col1:
@@ -371,28 +371,81 @@ def tela_custos():
 
     dados = buscar_custos(inicio_str, fim_str)
 
-    # 👇 TRAVA DE SEGURANÇA AQUI 👇
     if dados is None:
         st.error('Erro ao carregar custos. Verifique a conexão com a API.')
         return
 
-    st.metric('Custo Total de Reposição no Período', f'R$ {dados["total_custo"]:.2f}')
+    # ==========================================
+    # CARDS DE RESUMO
+    # ==========================================
+    col1, col2, col3 = st.columns(3)
+    col1.metric('Custo de Estoque (Reposição)', f'R$ {dados["total_custo_estoque"]:.2f}')
+    col2.metric('Despesas Operacionais', f'R$ {dados["total_despesas_operacionais"]:.2f}')
+    col3.metric('Custo Total (Saída de Caixa)', f'R$ {dados["total_geral"]:.2f}', delta_color="inverse")
 
     st.divider()
-    st.subheader('Histórico de Compras/Entradas')
 
-    if dados['detalhes']:
-        st.table([
-            {
-                'Data': d['data'],
-                'Produto': d['produto'],
-                'Qtd': d['quantidade'],
-                'Custo Unitário': f'R$ {d["custo_unitario"]:.2f}',
-                'Custo Total': f'R$ {d["custo_total"]:.2f}'
-            } for d in dados['detalhes']
-        ])
-    else:
-        st.info('Nenhuma entrada de estoque com custo registrado neste período.')
+    # ==========================================
+    # FORMULÁRIO DE NOVA DESPESA
+    # ==========================================
+    with st.expander("➕ Lançar Nova Despesa Operacional (Material, Luz, Aluguel, etc)"):
+        with st.form("form_despesa"):
+            desc = st.text_input("Descrição (Ex: Compra de tesouras)")
+            cat = st.selectbox("Categoria", ["Material", "Aluguel", "Luz/Água", "Manutenção", "Marketing", "Outros"])
+            valor = st.number_input("Valor (R$)", min_value=1.0, step=10.0, format="%.2f")
+            data_desp = st.date_input("Data da despesa")
+            
+            if st.form_submit_button("Salvar Despesa"):
+                payload = {
+                    "descricao": desc, 
+                    "categoria": cat, 
+                    "valor": valor,
+                    "data_despesa": data_desp.isoformat() + "T12:00:00" # Meio-dia para evitar fuso
+                }
+                r = requests.post(f"{API_URL}/caixa/despesas", json=payload, headers=headers_autenticados())
+                if r.status_code == 200:
+                    st.success("Despesa lançada com sucesso!")
+                    st.cache_data.clear()
+                    st.rerun()
+                else:
+                    st.error(f"Erro: {r.json().get('detail')}")
+
+    st.divider()
+
+    # ==========================================
+    # HISTÓRICO (Duas abas: Estoque e Despesas)
+    # ==========================================
+    st.subheader("Histórico Detalhado")
+    
+    tab1, tab2 = st.tabs(["📦 Reposições de Estoque", "🧾 Despesas Operacionais"])
+    
+    with tab1:
+        if dados['detalhes_estoque']:
+            st.table([
+                {
+                    'Data': d['data'],
+                    'Produto': d['produto'],
+                    'Qtd': d['quantidade'],
+                    'Custo Unitário': f'R$ {d["custo_unitario"]:.2f}',
+                    'Custo Total': f'R$ {d["custo_total"]:.2f}'
+                } for d in dados['detalhes_estoque']
+            ])
+        else:
+            st.info('Nenhuma reposição de estoque no período.')
+
+    with tab2:
+        if dados['detalhes_despesas']:
+            st.table([
+                {
+                    'Data': d['data'],
+                    'Descrição': d['descricao'],
+                    'Categoria': d['categoria'],
+                    'Valor': f'R$ {d["valor"]:.2f}'
+                } for d in dados['detalhes_despesas']
+            ])
+        else:
+            st.info('Nenhuma despesa operacional registrada no período.')
+
 ### TELA RANKING DE BARBEIROS
 
 def tela_ranking():
