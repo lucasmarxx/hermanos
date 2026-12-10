@@ -4,6 +4,7 @@ from models.movimento_estoque import MovimentoEstoque
 from models.produto import Produto
 from models.servico import Servico
 from models.usuario import Usuario
+from models.despesa import Despesa
 
 __all__ = [
     'Atendimento',
@@ -12,5 +13,6 @@ __all__ = [
     'MovimentoEstoque',
     'Produto',
     'Servico',
-    'Usuario'
+    'Usuario',
+    'Despesa',
 ]
