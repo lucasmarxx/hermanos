@@ -435,14 +435,21 @@ def tela_custos():
 
     with tab2:
         if dados['detalhes_despesas']:
-            st.table([
-                {
-                    'Data': d['data'],
-                    'Descrição': d['descricao'],
-                    'Categoria': d['categoria'],
-                    'Valor': f'R$ {d["valor"]:.2f}'
-                } for d in dados['detalhes_despesas']
-            ])
+            for d in dados['detalhes_despesas']:
+                col1, col2, col3, col4, col5 = st.columns([2, 3, 2, 2, 1])
+                col1.write(d['data'])
+                col2.write(d['descricao'])
+                col3.write(d['categoria'])
+                col4.write(f'R$ {d["valor"]:.2f}')
+                if col5.button('🗑️', key=f'del_desp_{d["id"]}'):
+                    r = requests.delete(f'{API_URL}/caixa/despesas/{d["id"]}', headers=headers_autenticados())
+
+                    if r.status_code == 200:
+                        st.success('Despesa apagada.')
+                        st.cache_data.clear()
+                        st.rerun()
+                    else:
+                        st.error(f'Erro: {r.json().get("detail")}')
         else:
             st.info('Nenhuma despesa operacional registrada no período.')
 
@@ -656,6 +663,16 @@ def tela_comissoes():
             
             else:
                 st.success('Todas as comissões já foram pagas.')
+            if dados['comissoes']:
+                st.dataframe([
+                    {
+                        'Data': c['data_criacao'],
+                        'Atendimento': c['atendimento_id'],
+                        'Valor': f"R$ {c['valor']:.2f}",
+                        'Forma Pagamento': c.get('forma_pagamento') or '-',
+                        'Pago': 'Sim' if c['pago'] else 'Não',
+                    } for c in dados['comissoes']
+                ], use_container_width=True)
 
 
 ### NAVEGAÇÃO

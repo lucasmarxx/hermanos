@@ -209,6 +209,7 @@ async def custos_do_periodo(
     total_despesas_operacionais = sum(float(d.valor) for d in despesas)
 
     detalhes_despesas = [{
+        'id': d.id,
         'data': d.data_despesa.strftime('%d/%m/%Y'),
         'descricao': d.descricao,
         'categoria': d.categoria,
@@ -266,3 +267,18 @@ async def listar_despesas(
     ).order_by(Despesa.data_despesa.desc()).all()
 
     return despesas
+
+@roteador_caixa.delete('/despesas/{id_despesa}')
+async def apagar_despesa(
+    id_despesa: int,
+    session: Session = Depends(pegar_session),
+    usuario: Usuario = Depends(verificar_admin),
+):
+    despesa = session.query(Despesa).filter(Despesa.id == id_despesa).first()
+    if not despesa:
+        raise HTTPException(404, 'Despesa não encontrada.')
+
+    session.delete(despesa)
+    session.commit()
+
+    return {'mensagem': f'Despesa {id_despesa} apagada.'}

@@ -1,12 +1,12 @@
 from datetime import datetime
 from decimal import Decimal
-from typing import Optional, List
+from typing import Optional, List, Literal
 
 from pydantic import BaseModel, ConfigDict
 
 
 class AbrirAtendimentoSchema(BaseModel):
-    # cliente_nome: Optional[str] = None   #### Nome não é necessário, serve para edição posterior
+    cliente_nome: Optional[str] = None   #### Nome não é necessário, serve para edição posterior
     servico_ids: list[int]
     barbeiro_id: int | None = None ### só admin usa; barbeiro usa o do token
 
@@ -44,7 +44,7 @@ class AtendimentoResponseSchema(BaseModel):
 
 class VendaAvulsaSchema(BaseModel):
     valor: Decimal
-    forma_pagamento: str
+    forma_pagamento: Literal['DINHEIRO', 'PIX', 'DEBITO', 'CREDITO']
     observacao: Optional[str] = None
 
 class RetroativoSchema(BaseModel):

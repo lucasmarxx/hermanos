@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from dependencies import pegar_session, verificar_admin, verificar_token
-from models import Comissao, Usuario
+from models import Atendimento, Comissao, Usuario
 
 roteador_comissoes = APIRouter(prefix='/comissoes', tags=['comissoes'])
 
@@ -39,7 +39,12 @@ async def comissoes_por_barbeiro(
         except Exception:
             raise HTTPException(400, 'Mês inválido. Use YYYY-MM.')
 
-    comissoes = query.order_by(Comissao.data_criacao.desc()).all()
+    comissoes = (
+    session.query(Comissao)
+    .filter(Comissao.barbeiro_id == id_barbeiro)
+    .order_by(Comissao.data_criacao.desc())
+    .all()
+    )
 
     total_pendente = sum(float(c.valor) for c in comissoes if not c.pago)
     total_pago = sum(float(c.valor) for c in comissoes if c.pago)
@@ -58,6 +63,7 @@ async def comissoes_por_barbeiro(
                 'valor': float(c.valor),
                 'percentual': float(c.percentual),
                 'pago': c.pago,
+                'forma_pagamento': c.atendimento.forma_pagamento if c.atendimento else None,
                 'data_criacao': c.data_criacao,
                 'data_pagamento': c.data_pagamento,
             } for c in comissoes
