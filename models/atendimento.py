@@ -49,10 +49,10 @@ class ItemAtendimento(Base):
     quantidade = Column(Integer, default=1, nullable=False)
     preco_unitario = Column(Numeric(10, 2), nullable=False)
 
-    __table__args__ = (
+    __table_args__ = (
         CheckConstraint(
             "(tipo = 'SERVICO' AND servico_id IS NOT NULL AND produto_id IS NULL) OR "
-            "(tipo = 'PRODUTO AND produto_id IS NOT NULL AND servico_id IS NULL)",
+            "(tipo = 'PRODUTO' AND produto_id IS NOT NULL AND servico_id IS NULL)",
             name = 'ck_item_tipo_consistente',
         ),
     )
