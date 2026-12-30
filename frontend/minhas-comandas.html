@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minhas Comandas — Barbearia Hermanos</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-neutral-950 min-h-screen text-white">
+
+    <header class="bg-neutral-900 border-b border-neutral-800 p-4 flex justify-between items-center">
+        <div>
+            <h1 class="text-lg font-bold text-yellow-500">Hermanos</h1>
+            <p class="text-xs text-neutral-400">Minhas Comandas</p>
+        </div>
+        <button onclick="window.location.href='comandas.html'"
+            class="text-sm text-neutral-400 hover:text-white transition">← Voltar</button>
+    </header>
+
+    <main class="p-4 max-w-2xl mx-auto space-y-4">
+        <div id="lista" class="space-y-3">
+            <p class="text-neutral-500 text-center py-8">Carregando...</p>
+        </div>
+    </main>
+
+    <!-- MODAL EDITAR HORÁRIO -->
+    <div id="modal-horario" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50">
+        <div class="bg-neutral-900 border border-neutral-800 rounded-2xl w-full max-w-md p-6 space-y-4">
+            <div class="flex justify-between items-center">
+                <h3 class="text-xl font-bold">Editar Horário</h3>
+                <button id="btn-fechar-horario" class="text-neutral-400 hover:text-white text-2xl leading-none">&times;</button>
+            </div>
+
+            <div>
+                <label class="block text-sm text-neutral-300 mb-1">Data e hora do fechamento</label>
+                <input type="datetime-local" id="input-horario"
+                    class="w-full px-4 py-3 bg-neutral-800 rounded-lg border border-neutral-700 focus:border-yellow-500 focus:outline-none">
+            </div>
+
+            <div id="erro-horario" class="hidden bg-red-900/50 text-red-300 text-sm p-3 rounded-lg border border-red-800"></div>
+
+            <button id="btn-salvar-horario"
+                class="w-full py-3 bg-yellow-500 hover:bg-yellow-600 text-neutral-950 font-bold rounded-lg transition">
+                Salvar
+            </button>
+        </div>
+    </div>
+
+    <script src="api.js"></script>
+    <script>
+        exigirLogin();
+
+        let comandaAtual = null;
+
+        function formatarMoeda(valor) {
+            return Number(valor).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+        }
+
+        function formatarDataHora(iso) {
+            if (!iso) return "-";
+            return new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+        }
+
+        function mostrarErro(id, msg) {
+            const el = document.getElementById(id);
+            el.textContent = msg;
+            el.classList.remove("hidden");
+        }
+        function esconderErro(id) {
+            document.getElementById(id).classList.add("hidden");
+        }
+
+        async function carregar() {
+            const r = await apiFetch("/atendimentos/meus");
+            if (!r || !r.ok) {
+                document.getElementById("lista").innerHTML =
+                    `<p class="text-red-400 text-center py-8">Erro ao carregar.</p>`;
+                return;
+            }
+            const lista = await r.json();
+            const container = document.getElementById("lista");
+
+            if (lista.length === 0) {
+                container.innerHTML = `<p class="text-neutral-500 text-center py-8">Nenhuma comanda.</p>`;
+                return;
+            }
+
+            container.innerHTML = lista.map(c => `
+                <div class="bg-neutral-900 border border-neutral-800 rounded-xl p-4 space-y-2">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="font-bold">${c.cliente_nome || "Cliente"}</p>
+                            <p class="text-xs text-neutral-500">
+                                Aberta: ${formatarDataHora(c.data_criacao)}
+                            </p>
+                            ${c.data_fechamento ? `<p class="text-xs text-neutral-500">Fechada: ${formatarDataHora(c.data_fechamento)}</p>` : ""}
+                            <p class="text-xs uppercase ${c.status === 'FINALIZADO' ? 'text-green-400' : c.status === 'CANCELADO' ? 'text-red-400' : 'text-yellow-400'}">${c.status}</p>
+                        </div>
+                        <p class="text-lg font-bold text-yellow-500">${formatarMoeda(c.total)}</p>
+                    </div>
+                    ${c.status === 'FINALIZADO' ? `
+                        <button onclick="abrirModalHorario(${c.id}, '${c.data_fechamento || ''}')"
+                            class="w-full py-2 bg-neutral-800 hover:bg-neutral-700 text-sm font-semibold rounded-lg transition">
+                            🕒 Editar horário
+                        </button>
+                    ` : ""}
+                </div>
+            `).join("");
+        }
+
+        function abrirModalHorario(id, dataFechamentoIso) {
+            comandaAtual = id;
+            esconderErro("erro-horario");
+            const input = document.getElementById("input-horario");
+            if (dataFechamentoIso) {
+                const d = new Date(dataFechamentoIso);
+                // formata pra datetime-local (YYYY-MM-DDTHH:MM) em horário local
+                const pad = n => String(n).padStart(2, '0');
+                input.value = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+            } else {
+                input.value = "";
+            }
+            document.getElementById("modal-horario").classList.remove("hidden");
+        }
+
+        document.getElementById("btn-fechar-horario").addEventListener("click", () => {
+            document.getElementById("modal-horario").classList.add("hidden");
+        });
+
+        document.getElementById("btn-salvar-horario").addEventListener("click", async () => {
+            const val = document.getElementById("input-horario").value;
+            if (!val) {
+                mostrarErro("erro-horario", "Informe data e hora.");
+                return;
+            }
+            // datetime-local é local; converte pra ISO UTC
+            const dataLocal = new Date(val);
+            const iso = dataLocal.toISOString();
+
+            const btn = document.getElementById("btn-salvar-horario");
+            btn.disabled = true;
+            btn.textContent = "Salvando...";
+            esconderErro("erro-horario");
+
+            try {
+                const r = await apiFetch(`/atendimentos/${comandaAtual}/horario`, {
+                    method: "PATCH",
+                    body: JSON.stringify({ data_fechamento: iso }),
+                });
+                if (!r || !r.ok) {
+                    const e = await r?.json().catch(() => ({}));
+                    throw new Error(e?.detail || "Erro ao salvar");
+                }
+                document.getElementById("modal-horario").classList.add("hidden");
+                await carregar();
+            } catch (err) {
+                mostrarErro("erro-horario", err.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "Salvar";
+            }
+        });
+
+        carregar();
+    </script>
+</body>
+</html>

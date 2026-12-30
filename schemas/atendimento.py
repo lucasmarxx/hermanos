@@ -75,3 +75,9 @@ class AdminLancamentoSchema(BaseModel):
 class AdicionarServicoSchema(BaseModel):
     servico_id: int
     quantidade: int = Field(default=1, gt=0)
+
+from datetime import datetime
+
+class EditarHorarioSchema(BaseModel):
+    data_fechamento: datetime | None = None
+    data_criacao: datetime | None = None

@@ -22,12 +22,15 @@ class Atendimento(Base):
     cliente_nome = Column(String, nullable=True)
     data_criacao = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
     data_fechamento = Column(DateTime, nullable=True)
-    status = Column(String, default='ABERTO', nullable=False)  # ABERTO | FINALIZADO | CANCELADO
-    forma_pagamento = Column(String, nullable=True)            # DINHEIRO | PIX | DEBITO | CREDITO
+    status = Column(String, default='ABERTO', nullable=False)
+    forma_pagamento = Column(String, nullable=True)
     total = Column(Numeric(10, 2), default=0, nullable=False)
     observacao = Column(String, nullable=True)
+    editado_por = Column(Integer, ForeignKey('usuarios.id'), nullable=True)
+    editado_em = Column(DateTime, nullable=True)
 
-    barbeiro = relationship('Usuario')
+    barbeiro = relationship('Usuario', foreign_keys=[barbeiro_id])
+    editador = relationship('Usuario', foreign_keys=[editado_por])
     itens = relationship(
         'ItemAtendimento',
         back_populates='atendimento',
@@ -36,7 +39,8 @@ class Atendimento(Base):
 
     def recalcular_total(self):
         self.total = sum(
-            (item.preco_unitario * item.quantidade) for item in self.itens)
+            (item.preco_unitario * item.quantidade) for item in self.itens
+        )
 
 class ItemAtendimento(Base):
     __tablename__ = 'itens_atendimento'

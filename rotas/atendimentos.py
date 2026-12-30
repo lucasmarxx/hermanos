@@ -25,8 +25,16 @@ from schemas.atendimento import (
     ItemRetroSchema,
     RetroativoCompostoSchema,
     AdminLancamentoSchema,
-    AdicionarServicoSchema
+    AdicionarServicoSchema,
+    EditarHorarioSchema
 )
+
+def _to_utc_iso(dt):
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=UTC).isoformat()
+    return dt.astimezone(UTC).isoformat()
 
 def montar_resposta_atendimento(atendimento) -> dict:
     """Serializa um atendimento incluindo o nome de cada item."""
@@ -34,8 +42,8 @@ def montar_resposta_atendimento(atendimento) -> dict:
         "id": atendimento.id,
         "barbeiro_id": atendimento.barbeiro_id,
         "cliente_nome": atendimento.cliente_nome,
-        "data_criacao": atendimento.data_criacao,
-        "data_fechamento": atendimento.data_fechamento,
+        "data_criacao": _to_utc_iso(atendimento.data_criacao),
+        "data_fechamento": _to_utc_iso(atendimento.data_fechamento),
         "status": atendimento.status,
         "forma_pagamento": atendimento.forma_pagamento,
         "total": atendimento.total,
@@ -315,7 +323,7 @@ async def finalizar_atendimento(
         )
 
         barbeiro = session.query(Usuario).filter(Usuario.id == atendimento.barbeiro_id).first()
-        percentual = barbeiro.percentual_comissao or 50.00
+        percentual = float(barbeiro.percentual_comissao or 50.00)
         valor_comissao = (total_servicos * percentual) / 100
 
         comissao = Comissao(
@@ -329,7 +337,9 @@ async def finalizar_atendimento(
         session.commit()
         session.refresh(atendimento)
 
-    except Exception:
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
         session.rollback()
         raise HTTPException(500, 'Erro ao finalizar atendimento.')
 
@@ -373,6 +383,63 @@ async def cancelar_atendimento(
     except Exception:
         session.rollback()
         raise HTTPException(500, 'Erro ao cancelar atendimento.')
+
+    return montar_resposta_atendimento(atendimento)
+
+@roteador_atendimentos.patch('/{id_atendimento}/horario', response_model=AtendimentoResponseSchema)
+async def editar_horario(
+    id_atendimento: int,
+    schema: EditarHorarioSchema,
+    session: Session = Depends(pegar_session),
+    usuario: Usuario = Depends(verificar_token),
+):
+    atendimento = session.query(Atendimento).filter(Atendimento.id == id_atendimento).first()
+    if not atendimento:
+        raise HTTPException(404, 'Atendimento não encontrado.')
+    if not usuario.admin and atendimento.barbeiro_id != usuario.id:
+        raise HTTPException(403, 'Você não é o dono dessa comanda.')
+
+    if schema.data_fechamento and schema.data_fechamento.tzinfo is None:
+        schema.data_fechamento = schema.data_fechamento.replace(tzinfo=UTC)
+    if schema.data_criacao and schema.data_criacao.tzinfo is None:
+        schema.data_criacao = schema.data_criacao.replace(tzinfo=UTC)
+
+    agora = datetime.now(UTC)
+
+    if not usuario.admin:
+        if schema.data_criacao is not None:
+            raise HTTPException(403, 'Apenas admin pode editar a data de criação.')
+        if schema.data_fechamento is None:
+            raise HTTPException(400, 'Informe data_fechamento.')
+        if atendimento.status != 'FINALIZADO':
+            raise HTTPException(400, 'Só é possível editar horário de atendimento finalizado.')
+
+        data_fech_atual = atendimento.data_fechamento
+        if data_fech_atual and data_fech_atual.tzinfo is None:
+            data_fech_atual = data_fech_atual.replace(tzinfo=UTC)
+
+        if data_fech_atual:
+            limite = agora - timedelta(hours=48)
+            if data_fech_atual < limite:
+                raise HTTPException(400, 'Só é possível editar horário até 48h após o fechamento.')
+            
+        if schema.data_fechamento > agora:
+            raise HTTPException(400, 'A data não pode ser no futuro.')
+        if schema.data_fechamento < (agora - timedelta(hours=48)):
+            raise HTTPException(400, 'Só é permitido editar para até 48h atrás.')
+
+    try:
+        if schema.data_fechamento is not None:
+            atendimento.data_fechamento = schema.data_fechamento
+        if schema.data_criacao is not None:
+            atendimento.data_criacao = schema.data_criacao
+        atendimento.editado_por = usuario.id
+        atendimento.editado_em = agora
+        session.commit()
+        session.refresh(atendimento)
+    except Exception:
+        session.rollback()
+        raise HTTPException(500, 'Erro ao editar horário.')
 
     return montar_resposta_atendimento(atendimento)
 
@@ -424,8 +491,8 @@ async def criar_venda_avulsa(
     session.flush()
 
     barbeiro = session.query(Usuario).filter(Usuario.id == usuario.id).first()
-    percentual = barbeiro.percentual_comissao or 50.00
-    valor_comissao = (schema.valor * percentual) / 100
+    percentual = float(barbeiro.percentual_comissao or 50.00)
+    valor_comissao = (float(schema.valor) * percentual) / 100
 
     comissao = Comissao(
         atendimento_id = atendimento.id,
