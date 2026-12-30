@@ -1,0 +1,37 @@
+"""auditoria edicao horario atendimentos
+
+Revision ID: 79dbca3d37ee
+Revises: a050042c5298
+Create Date: 2026-12-30 15:20:55.907663
+
+"""
+from typing import Sequence, Union
+
+from alembic import op
+import sqlalchemy as sa
+
+
+# revision identifiers, used by Alembic.
+revision: str = '79dbca3d37ee'
+down_revision: Union[str, Sequence[str], None] = 'a050042c5298'
+branch_labels: Union[str, Sequence[str], None] = None
+depends_on: Union[str, Sequence[str], None] = None
+
+
+def upgrade() -> None:
+    with op.batch_alter_table('atendimentos') as batch_op:
+        batch_op.add_column(sa.Column('editado_por', sa.Integer(), nullable=True))
+        batch_op.add_column(sa.Column('editado_em', sa.DateTime(), nullable=True))
+        batch_op.create_foreign_key(
+            'fk_atendimentos_editado_por',
+            'usuarios',
+            ['editado_por'],
+            ['id'],
+        )
+
+
+def downgrade() -> None:
+    with op.batch_alter_table('atendimentos') as batch_op:
+        batch_op.drop_constraint('fk_atendimentos_editado_por', type_='foreignkey')
+        batch_op.drop_column('editado_em')
+        batch_op.drop_column('editado_por')

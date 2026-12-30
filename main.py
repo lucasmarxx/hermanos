@@ -14,8 +14,8 @@ app = FastAPI(title = 'Barbearia API', version = '0.1.0')
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=['*'], # quando em produção, trocar pelo domínio do frontend
-    allow_credentials=True,
+    allow_origins=['*'],
+    allow_credentials=False,
     allow_methods=['*'],
     allow_headers=['*'],
 )
@@ -30,7 +30,9 @@ app.include_router(roteador_dashboard)
 
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
+    import traceback
     print(f'ERRO NA ROTA {request.url.path}: {exc}')
+    traceback.print_exc()
     return JSONResponse(status_code=500, content={'detail': 'Erro Interno'})
 
 @app.get('/')
