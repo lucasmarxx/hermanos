@@ -98,16 +98,34 @@
                         </div>
                         <p class="text-lg font-bold text-yellow-500">${formatarMoeda(c.total)}</p>
                     </div>
-                    ${c.status === 'FINALIZADO' ? `
-                        <button onclick="abrirModalHorario(${c.id}, '${c.data_fechamento || ''}')"
-                            class="w-full py-2 bg-neutral-800 hover:bg-neutral-700 text-sm font-semibold rounded-lg transition">
-                            🕒 Editar horário
-                        </button>
+                            ${c.status === 'FINALIZADO' ? `
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="abrirModalHorario(${c.id}, '${c.data_fechamento || ''}')"
+                                class="py-2 bg-neutral-800 hover:bg-neutral-700 text-sm font-semibold rounded-lg transition">
+                                🕒 Editar horário
+                            </button>
+                            <button onclick="reabrirComanda(${c.id})"
+                                class="py-2 bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-400 text-sm font-semibold rounded-lg transition border border-yellow-500/40">
+                                ↩️ Reabrir
+                            </button>
+                        </div>
                     ` : ""}
                 </div>
             `).join("");
         }
-
+        async function reabrirComanda(id) {
+            if (!confirm("Reabrir esta comanda? A comissão será removida e você poderá editar os itens.")) return;
+            try {
+                const r = await apiFetch(`/atendimentos/${id}/reabrir`, { method: "POST" });
+                if (!r || !r.ok) {
+                    const e = await r?.json().catch(() => ({}));
+                    throw new Error(e?.detail || "Erro ao reabrir");
+                }
+                await carregar();
+            } catch (err) {
+                alert(err.message);
+            }
+        }
         function abrirModalHorario(id, dataFechamentoIso) {
             comandaAtual = id;
             esconderErro("erro-horario");

@@ -386,6 +386,49 @@ async def cancelar_atendimento(
 
     return montar_resposta_atendimento(atendimento)
 
+@roteador_atendimentos.post('/{id_atendimento}/reabrir', response_model=AtendimentoResponseSchema)
+async def reabrir_atendimento(
+    id_atendimento: int,
+    session: Session = Depends(pegar_session),
+    usuario: Usuario = Depends(verificar_token),
+):
+    atendimento = session.query(Atendimento).filter(Atendimento.id == id_atendimento).first()
+    if not atendimento:
+        raise HTTPException(404, 'Atendimento não encontrado.')
+    if not usuario.admin and atendimento.barbeiro_id != usuario.id:
+        raise HTTPException(403, 'Você não é o dono dessa comanda.')
+    if atendimento.status != 'FINALIZADO':
+        raise HTTPException(400, 'Só é possível reabrir atendimentos finalizados.')
+
+    comissao = session.query(Comissao).filter(Comissao.atendimento_id == atendimento.id).first()
+    if comissao and comissao.pago:
+        raise HTTPException(400, 'Comissão já paga. Não é possível reabrir.')
+
+    if not usuario.admin:
+        # barbeiro: só dentro de 48h do fechamento
+        data_fech = atendimento.data_fechamento
+        if data_fech and data_fech.tzinfo is None:
+            data_fech = data_fech.replace(tzinfo=UTC)
+        agora = datetime.now(UTC)
+        if data_fech and data_fech < (agora - timedelta(hours=48)):
+            raise HTTPException(400, 'Só é possível reabrir até 48h após o fechamento.')
+
+    try:
+        if comissao:
+            session.delete(comissao)
+        atendimento.status = 'ABERTO'
+        atendimento.data_fechamento = None
+        atendimento.forma_pagamento = None
+        atendimento.editado_por = usuario.id
+        atendimento.editado_em = datetime.now(UTC)
+        session.commit()
+        session.refresh(atendimento)
+    except Exception:
+        session.rollback()
+        raise HTTPException(500, 'Erro ao reabrir atendimento.')
+
+    return montar_resposta_atendimento(atendimento)
+
 @roteador_atendimentos.patch('/{id_atendimento}/horario', response_model=AtendimentoResponseSchema)
 async def editar_horario(
     id_atendimento: int,
