@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Optional, List, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class AbrirAtendimentoSchema(BaseModel):
@@ -71,3 +71,7 @@ class AdminLancamentoSchema(BaseModel):
     forma_pagamento: str
     observacao: Optional[str] = 'Lançamento manual via painel'
     itens: List[ItemRetroSchema] # Reutiliza o schema de itens do retroativo
+
+class AdicionarServicoSchema(BaseModel):
+    servico_id: int
+    quantidade: int = Field(default=1, gt=0)

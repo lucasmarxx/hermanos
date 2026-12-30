@@ -24,7 +24,8 @@ from schemas.atendimento import (
     RetroativoSchema,
     ItemRetroSchema,
     RetroativoCompostoSchema,
-    AdminLancamentoSchema
+    AdminLancamentoSchema,
+    AdicionarServicoSchema
 )
 
 def montar_resposta_atendimento(atendimento) -> dict:
@@ -183,6 +184,44 @@ async def adicionar_produto(
     except Exception:
         session.rollback()
         raise HTTPException(500, 'Erro ao adicionar produto.')
+
+    return montar_resposta_atendimento(atendimento)
+
+@roteador_atendimentos.post('/{id_atendimento}/servicos', response_model=AtendimentoResponseSchema)
+async def adicionar_servico(
+    id_atendimento: int,
+    schema: AdicionarServicoSchema,
+    session: Session = Depends(pegar_session),
+    usuario: Usuario = Depends(verificar_token),
+):
+    atendimento = session.query(Atendimento).filter(Atendimento.id == id_atendimento).first()
+    if not atendimento:
+        raise HTTPException(404, 'Atendimento não encontrado.')
+    if atendimento.status != 'ABERTO':
+        raise HTTPException(400, 'Só é possível adicionar serviços a atendimentos abertos.')
+    if not usuario.admin and atendimento.barbeiro_id != usuario.id:
+        raise HTTPException(403, 'Você não é o dono desta comanda.')
+
+    servico = session.query(Servico).filter(Servico.id == schema.servico_id).first()
+    if not servico or not servico.ativo:
+        raise HTTPException(404, 'Serviço não encontrado ou inativo.')
+
+    try:
+        item = ItemAtendimento(
+            atendimento_id=atendimento.id,
+            tipo='SERVICO',
+            servico_id=servico.id,
+            quantidade=schema.quantidade,
+            preco_unitario=servico.preco,  # snapshot
+        )
+        session.add(item)
+        session.flush()
+        atendimento.recalcular_total()
+        session.commit()
+        session.refresh(atendimento)
+    except Exception:
+        session.rollback()
+        raise HTTPException(500, 'Erro ao adicionar serviço.')
 
     return montar_resposta_atendimento(atendimento)
 
