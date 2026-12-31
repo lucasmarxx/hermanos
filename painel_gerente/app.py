@@ -267,7 +267,6 @@ def tela_resumo():
             "Resultado Líquido",
             f"R$ {atual['resultado_liquido']:.2f}",
             delta=f"{var_res:+.1f}% vs. anterior" if var_res is not None else None,
-            delta_color="inverse",
         )
 
         # Leitura automática (regras simples)
