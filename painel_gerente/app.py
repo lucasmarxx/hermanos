@@ -96,7 +96,11 @@ def tela_login():
 ### funções de busca com cache (para o painel ser mais agil)
 @st.cache_data(ttl=60)
 def buscar_resultado(inicio_str, fim_str):
-    r = requests.get(f'{API_URL}/caixa/resultado?inicio={inicio_str}&fim={fim_str}', headers=headers_autenticados(), timeout=60)
+    r = requests.get(
+        f'{API_URL}/caixa/resultado?inicio={inicio_str}&fim={fim_str}',
+        headers=headers_autenticados(),
+        timeout=60,
+    )
     if r.status_code == 200:
         return r.json()
     return None
@@ -240,21 +244,64 @@ def tela_resumo():
 
     caixa = dados["caixa"]
     
-    # Cards do período
-    col1, col2, col3 = st.columns(3)
-    col1.metric("Total Recebido", f"R$ {float(caixa['total_recebido']):.2f}")
-    col2.metric("Comissões a Pagar", f"R$ {float(caixa['total_comissoes']):.2f}")
-    col3.metric("Lucro da Loja", f"R$ {float(caixa['lucro_loja']):.2f}")
-
     resultado = buscar_resultado(inicio_str, fim_str)
+
     if resultado:
+        atual = resultado['atual']
+        anterior = resultado['anterior']
+        var_rec = resultado['variacao_receita_pct']
+        var_res = resultado['variacao_resultado_pct']
+
         st.subheader("💵 Resultado Real do Período")
+
         col1, col2, col3, col4, col5 = st.columns(5)
-        col1.metric("Receita Bruta", f"R$ {resultado['receita_bruta']:.2f}")
-        col2.metric("Comissões", f"R$ {resultado['comissoes']:.2f}")
-        col3.metric("Custo Estoque", f"R$ {resultado['custo_estoque']:.2f}")
-        col4.metric("Despesas", f"R$ {resultado['despesas_operacionais']:.2f}")
-        col5.metric("Resultado Líquido", f"R$ {resultado['resultado_liquido']:.2f}", delta_color="inverse")
+        col1.metric(
+            "Receita Bruta",
+            f"R$ {atual['receita_bruta']:.2f}",
+            delta=f"{var_rec:+.1f}% vs. anterior" if var_rec is not None else None,
+        )
+        col2.metric("Comissões", f"R$ {atual['comissoes']:.2f}")
+        col3.metric("Custo Estoque", f"R$ {atual['custo_estoque']:.2f}")
+        col4.metric("Despesas", f"R$ {atual['despesas_operacionais']:.2f}")
+        col5.metric(
+            "Resultado Líquido",
+            f"R$ {atual['resultado_liquido']:.2f}",
+            delta=f"{var_res:+.1f}% vs. anterior" if var_res is not None else None,
+            delta_color="inverse",
+        )
+
+        # Leitura automática (regras simples)
+        leituras = []
+        if var_rec is not None:
+            if var_rec >= 5:
+                leituras.append(f"📈 A receita subiu {var_rec:.1f}% em relação ao período anterior.")
+            elif var_rec <= -5:
+                leituras.append(f"📉 A receita caiu {abs(var_rec):.1f}% em relação ao período anterior.")
+            else:
+                leituras.append("➡️ A receita ficou estável em relação ao período anterior.")
+        if resultado['break_even'] is not None:
+            be = resultado['break_even']
+            if atual['receita_bruta'] >= be:
+                leituras.append(f"✅ A receita cobriu o ponto de equilíbrio (R$ {be:.2f}).")
+            else:
+                leituras.append(f"⚠️ A receita ficou abaixo do ponto de equilíbrio (R$ {be:.2f}). Faltaram R$ {be - atual['receita_bruta']:.2f}.")
+        if atual['resultado_liquido'] < 0:
+            leituras.append("🔴 O período fechou no prejuízo.")
+        elif atual['resultado_liquido'] > 0:
+            leituras.append("🟢 O período fechou com lucro.")
+
+        for l in leituras:
+            st.write(l)
+
+        with st.expander("Ver comparativo com período anterior"):
+            st.write(f"Período anterior: {resultado['periodo']['anterior_inicio']} a {resultado['periodo']['anterior_fim']}")
+            st.table([
+                {"Métrica": "Receita Bruta", "Atual": f"R$ {atual['receita_bruta']:.2f}", "Anterior": f"R$ {anterior['receita_bruta']:.2f}"},
+                {"Métrica": "Comissões", "Atual": f"R$ {atual['comissoes']:.2f}", "Anterior": f"R$ {anterior['comissoes']:.2f}"},
+                {"Métrica": "Custo Estoque", "Atual": f"R$ {atual['custo_estoque']:.2f}", "Anterior": f"R$ {anterior['custo_estoque']:.2f}"},
+                {"Métrica": "Despesas", "Atual": f"R$ {atual['despesas_operacionais']:.2f}", "Anterior": f"R$ {anterior['despesas_operacionais']:.2f}"},
+                {"Métrica": "Resultado Líquido", "Atual": f"R$ {atual['resultado_liquido']:.2f}", "Anterior": f"R$ {anterior['resultado_liquido']:.2f}"},
+            ], use_container_width=True)
     
     # Gráfico
     st.subheader("📈 Faturamento por Dia")
