@@ -4,7 +4,7 @@ import pandas as pd
 import plotly.express as px
 import zoneinfo
 import datetime
-
+import time
 
 ### CONFIG
 
@@ -45,6 +45,7 @@ def headers_autenticados():
     return {'Authorization': f'Bearer {st.session_state.token}'}
 
 def fazer_login(email: str, senha: str):
+    t0 = time.time()
     try:
         r = requests.post(
             f'{API_URL}/autenticacao/login',
@@ -55,8 +56,10 @@ def fazer_login(email: str, senha: str):
             dados = r.json()
             st.session_state.token = dados['access_token']
             st.session_state.usuario = email
+            print(f"[DEBUG] Login API levou {time.time() - t0:.2f}s")
             return True, 'Login realizado com sucesso'
         else:
+            print(f"[DEBUG] Login falhou em {time.time() - t0:.2f}s")
             return False, r.json().get('detail', 'Credenciais inválidas.')
 
     except requests.exceptions.ConnectionError:
@@ -71,6 +74,7 @@ def fazer_logout():
 ### TELA DE LOGIN
 
 def tela_login():
+    t0 = time.time()
     st.title('💈 Barbearia Hermanos')
     st.subheader('Painel do Gerente')
     st.divider()
@@ -90,9 +94,9 @@ def tela_login():
                 else:
                     st.error(mensagem)
 
+    print(f"[DEBUG] tela_login levou {time.time() - t0:.2f}s")
         # st.caption(f'API: {API_URL}')  ## não necessário.
 
-### TELA: HISTORICO
 ### funções de busca com cache (para o painel ser mais agil)
 @st.cache_data(ttl=60)
 def buscar_resultado(inicio_str, fim_str):
@@ -136,7 +140,9 @@ def buscar_historico():
         return r.json()
     return None
 
+### TELA: HISTORICO
 def tela_historico():
+    t0 = time.time()
     st.title('Histórico de Atendimentos')
 
     atendimentos = buscar_historico()
@@ -215,11 +221,12 @@ def tela_historico():
                     for item in a['itens']:
                         nome_item = item.get('nome') or ('Serviço' if item['tipo'] == 'SERVICO' else 'Produto')
                         st.write(f'- {item["quantidade"]}x {nome_item} (R$ {float(item["preco_unitario"]):.2f})')
-            
+    print(f"[DEBUG] tela_historico levou {time.time() - t0:.2f}s")
 
 ### TELA: RESUMO DO DIA
 
 def tela_resumo():
+    t0 = time.time()
     st.title("📊 Resumo Financeiro")
     
     col1, col2 = st.columns(2)
@@ -329,11 +336,12 @@ def tela_resumo():
             [{"Produto": p["nome"], "Estoque": p["estoque_atual"], "Mínimo": p["estoque_minimo"], "Preço Venda": f"R$ {float(p['preco_venda']):.2f}"} for p in dados["estoque"]],
             use_container_width=True
         )
-
+    print(f"[DEBUG] tela_resumo levou {time.time() - t0:.2f}s")
 
 
 ### TELA LANÇAMENTO MANUAL
 def tela_lancamento_manual():
+    t0 = time.time()
     st.title('📝 Lançamento Manual (Gerente)')
     st.info('Use esta tela para lançar atendimentos esquecidos ou corrigir erros.')
 
@@ -415,9 +423,11 @@ def tela_lancamento_manual():
 
         else:
             st.error(f'Erro: {resposta.json().get("detail")}')
+    print(f"[DEBUG] tela_lancamento_manual levou {time.time() - t0:.2f}s")
 
 ### TELA CUSTOS
 def tela_custos():
+    t0 = time.time()
     st.title("Relatório de Custos e Despesas")
 
     col1, col2 = st.columns(2)
@@ -516,10 +526,11 @@ def tela_custos():
                         st.error(f'Erro: {r.json().get("detail")}')
         else:
             st.info('Nenhuma despesa operacional registrada no período.')
-
+    print(f"[DEBUG] tela_custos levou {time.time() - t0:.2f}s")
 ### TELA RANKING DE BARBEIROS
 
 def tela_ranking():
+    t0 = time.time()
     st.title('Ranking de Barbeiros')
     st.caption('Faturamento do mês atual')
 
@@ -550,9 +561,11 @@ def tela_ranking():
         col4.metric('Faturado', f'R${item['total_faturado']:.2f}')
         st.divider()
 
+    print(f"[DEBUG] tela_ranking levou {time.time() - t0:.2f}s")
 ### TELA ALERTAS DE ESTOQUE
 
 def tela_estoque():
+    t0 = time.time()
     st.title("💈 Estoque & Serviços")
     
     # 1. Pega as datas de hoje
@@ -669,9 +682,12 @@ def tela_estoque():
                 st.rerun()
             else:
                 st.error("Erro ao repor.")
+
+    print(f"[DEBUG] tela_estoque levou {time.time() - t0:.2f}s")
 ### TELA COMISSÕES
 
 def tela_comissoes():
+    t0 = time.time()
     st.title('Comissões')
     st.caption('Pagamento de comissões por barbeiro')
 
@@ -738,6 +754,7 @@ def tela_comissoes():
                     } for c in dados['comissoes']
                 ], use_container_width=True)
 
+    print(f"[DEBUG] tela_comissoes levou {time.time() - t0:.2f}s")
 
 ### NAVEGAÇÃO
 
