@@ -95,6 +95,13 @@ def tela_login():
 ### TELA: HISTORICO
 ### funções de busca com cache (para o painel ser mais agil)
 @st.cache_data(ttl=60)
+def buscar_resultado(inicio_str, fim_str):
+    r = requests.get(f'{API_URL}/caixa/resultado?inicio={inicio_str}&fim={fim_str}', headers=headers_autenticados(), timeout=60)
+    if r.status_code == 200:
+        return r.json()
+    return None
+
+@st.cache_data(ttl=60)
 def buscar_resumo_e_caixa(inicio_str, fim_str):
     # buscar dados do periodo
     r_periodo = requests.get(f'{API_URL}/caixa/periodo?inicio={inicio_str}&fim={fim_str}', headers=headers_autenticados(), timeout=60)
@@ -238,6 +245,16 @@ def tela_resumo():
     col1.metric("Total Recebido", f"R$ {float(caixa['total_recebido']):.2f}")
     col2.metric("Comissões a Pagar", f"R$ {float(caixa['total_comissoes']):.2f}")
     col3.metric("Lucro da Loja", f"R$ {float(caixa['lucro_loja']):.2f}")
+
+    resultado = buscar_resultado(inicio_str, fim_str)
+    if resultado:
+        st.subheader("💵 Resultado Real do Período")
+        col1, col2, col3, col4, col5 = st.columns(5)
+        col1.metric("Receita Bruta", f"R$ {resultado['receita_bruta']:.2f}")
+        col2.metric("Comissões", f"R$ {resultado['comissoes']:.2f}")
+        col3.metric("Custo Estoque", f"R$ {resultado['custo_estoque']:.2f}")
+        col4.metric("Despesas", f"R$ {resultado['despesas_operacionais']:.2f}")
+        col5.metric("Resultado Líquido", f"R$ {resultado['resultado_liquido']:.2f}", delta_color="inverse")
     
     # Gráfico
     st.subheader("📈 Faturamento por Dia")
@@ -245,6 +262,7 @@ def tela_resumo():
         df = pd.DataFrame(dados["grafico"])
         df['total'] = df['total'].astype(float)
         fig = px.bar(df, x='data', y='total', text='total', labels={'data': 'Data', 'total': 'Faturamento (R$)'}, color_discrete_sequence=['#EAB308'])
+        fig.update_xaxes(type='category')
         fig.update_traces(texttemplate='R$ %{text:.2f}', textposition='outside')
         fig.update_layout(plot_bgcolor='rgba(0,0,0,0)', paper_bgcolor='rgba(0,0,0,0)', font_color='white')
         st.plotly_chart(fig, use_container_width=True)

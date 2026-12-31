@@ -1,8 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy import func
-from datetime import datetime, date, timezone
+from datetime import datetime, date, timezone, timedelta
 from typing import Optional
+import zoneinfo
 
 from dependencies import pegar_session, verificar_token, verificar_admin
 from models import Atendimento, Comissao, Usuario, Produto, MovimentoEstoque, Despesa
@@ -115,6 +116,128 @@ async def caixa_por_periodo(
         'por_forma_pagamento': por_forma,
         'total_comissoes': float(comissoes),
         'lucro_loja': total - float(comissoes),
+    }
+
+@roteador_caixa.get('/resultado')
+async def resultado_do_periodo(
+    inicio: str,  # YYYY-MM-DD
+    fim: str,     # YYYY-MM-DD
+    session: Session = Depends(pegar_session),
+    usuario: Usuario = Depends(verificar_admin),
+):
+    try:
+        data_inicio = datetime.strptime(inicio, '%Y-%m-%d').date()
+        data_fim = datetime.strptime(fim, '%Y-%m-%d').date()
+    except ValueError:
+        raise HTTPException(400, 'Datas inválidas. Use YYYY-MM-DD.')
+
+    if data_inicio > data_fim:
+        raise HTTPException(400, 'Data inicial deve ser anterior à final.')
+
+    fuso_brasilia = zoneinfo.ZoneInfo('America/Sao_Paulo')
+
+    def _periodo_utc(d_ini, d_fim):
+        ini_local = datetime.combine(d_ini, datetime.min.time()).replace(tzinfo=fuso_brasilia)
+        fim_local = datetime.combine(d_fim, datetime.max.time()).replace(tzinfo=fuso_brasilia)
+        return ini_local.astimezone(timezone.utc), fim_local.astimezone(timezone.utc)
+
+    inicio_dt, fim_dt = _periodo_utc(data_inicio, data_fim)
+
+    # Período anterior de mesma duração (imediatamente antes)
+    duracao_dias = (data_fim - data_inicio).days + 1
+    data_fim_ant = data_inicio - timedelta(days=1)
+    data_ini_ant = data_fim_ant - timedelta(days=duracao_dias - 1)
+    ini_ant_dt, fim_ant_dt = _periodo_utc(data_ini_ant, data_fim_ant)
+
+    def _calcular(ini_dt, fim_dt):
+        receita = (
+            session.query(func.sum(Atendimento.total))
+            .filter(
+                Atendimento.status == 'FINALIZADO',
+                Atendimento.data_fechamento >= ini_dt,
+                Atendimento.data_fechamento <= fim_dt,
+            )
+            .scalar()
+        ) or 0
+
+        comissoes = (
+            session.query(func.sum(Comissao.valor))
+            .join(Atendimento)
+            .filter(
+                Atendimento.status == 'FINALIZADO',
+                Atendimento.data_fechamento >= ini_dt,
+                Atendimento.data_fechamento <= fim_dt,
+            )
+            .scalar()
+        ) or 0
+
+        movs = (
+            session.query(MovimentoEstoque)
+            .filter(
+                MovimentoEstoque.tipo == 'ENTRADA',
+                MovimentoEstoque.data >= ini_dt,
+                MovimentoEstoque.data <= fim_dt,
+            ).all()
+        )
+        custo_estoque = 0
+        for mov in movs:
+            produto = session.query(Produto).filter(Produto.id == mov.produto_id).first()
+            if produto and produto.preco_custo:
+                custo_estoque += float(produto.preco_custo) * mov.quantidade
+
+        despesas = (
+            session.query(Despesa)
+            .filter(
+                Despesa.data_despesa >= ini_dt,
+                Despesa.data_despesa <= fim_dt,
+            ).all()
+        )
+        despesas_op = sum(float(d.valor) for d in despesas)
+
+        resultado = float(receita) - float(comissoes) - custo_estoque - despesas_op
+        return {
+            'receita_bruta': float(receita),
+            'comissoes': float(comissoes),
+            'custo_estoque': custo_estoque,
+            'despesas_operacionais': despesas_op,
+            'resultado_liquido': resultado,
+        }
+
+    atual = _calcular(inicio_dt, fim_dt)
+    anterior = _calcular(ini_ant_dt, fim_ant_dt)
+
+    def _variacao_pct(atual_v, ant_v):
+        if ant_v == 0:
+            return None
+        return ((atual_v - ant_v) / abs(ant_v)) * 100
+
+    variacao_receita = _variacao_pct(atual['receita_bruta'], anterior['receita_bruta'])
+    variacao_resultado = _variacao_pct(atual['resultado_liquido'], anterior['resultado_liquido'])
+
+    # Break-even: (custos + despesas) / (1 - comissao_sobre_receita)
+    # comissao_sobre_receita aproximada = comissoes / receita_bruta (se receita > 0)
+    custos_fixos_var = atual['custo_estoque'] + atual['despesas_operacionais']
+    if atual['receita_bruta'] > 0:
+        pct_comissao = atual['comissoes'] / atual['receita_bruta']
+    else:
+        pct_comissao = 0.0
+    if pct_comissao >= 1:
+        break_even = None
+    else:
+        break_even = custos_fixos_var / (1 - pct_comissao)
+
+    return {
+        'periodo': {
+            'inicio': inicio,
+            'fim': fim,
+            'anterior_inicio': data_ini_ant.isoformat(),
+            'anterior_fim': data_fim_ant.isoformat(),
+        },
+        'atual': atual,
+        'anterior': anterior,
+        'variacao_receita_pct': variacao_receita,
+        'variacao_resultado_pct': variacao_resultado,
+        'break_even': break_even,
     }
 
 @roteador_caixa.get('/grafico')
