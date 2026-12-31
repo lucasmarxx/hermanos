@@ -295,12 +295,12 @@ def tela_resumo():
         with st.expander("Ver comparativo com período anterior"):
             st.write(f"Período anterior: {resultado['periodo']['anterior_inicio']} a {resultado['periodo']['anterior_fim']}")
             st.table([
-                {"Métrica": "Receita Bruta", "Atual": f"R$ {atual['receita_bruta']:.2f}", "Anterior": f"R$ {anterior['receita_bruta']:.2f}"},
-                {"Métrica": "Comissões", "Atual": f"R$ {atual['comissoes']:.2f}", "Anterior": f"R$ {anterior['comissoes']:.2f}"},
-                {"Métrica": "Custo Estoque", "Atual": f"R$ {atual['custo_estoque']:.2f}", "Anterior": f"R$ {anterior['custo_estoque']:.2f}"},
-                {"Métrica": "Despesas", "Atual": f"R$ {atual['despesas_operacionais']:.2f}", "Anterior": f"R$ {anterior['despesas_operacionais']:.2f}"},
-                {"Métrica": "Resultado Líquido", "Atual": f"R$ {atual['resultado_liquido']:.2f}", "Anterior": f"R$ {anterior['resultado_liquido']:.2f}"},
-            ], use_container_width=True)
+            {"Métrica": "Receita Bruta", "Atual": f"R$ {atual['receita_bruta']:.2f}", "Anterior": f"R$ {anterior['receita_bruta']:.2f}"},
+            {"Métrica": "Comissões", "Atual": f"R$ {atual['comissoes']:.2f}", "Anterior": f"R$ {anterior['comissoes']:.2f}"},
+            {"Métrica": "Custo Estoque", "Atual": f"R$ {atual['custo_estoque']:.2f}", "Anterior": f"R$ {anterior['custo_estoque']:.2f}"},
+            {"Métrica": "Despesas", "Atual": f"R$ {atual['despesas_operacionais']:.2f}", "Anterior": f"R$ {anterior['despesas_operacionais']:.2f}"},
+            {"Métrica": "Resultado Líquido", "Atual": f"R$ {atual['resultado_liquido']:.2f}", "Anterior": f"R$ {anterior['resultado_liquido']:.2f}"},
+        ])
     
     # Gráfico
     st.subheader("📈 Faturamento por Dia")
